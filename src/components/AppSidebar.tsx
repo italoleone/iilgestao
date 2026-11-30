@@ -34,6 +34,7 @@ import { usePlanningApprover } from "@/hooks/usePlanningApprover";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
+import { canAccessRecebimentos } from "@/utils/permissions";
 import {
   canAccessPlanejamento,
   canAccessFinanceiro,
@@ -99,7 +100,7 @@ const modules: NavModule[] = [
     title: "Recebimentos",
     icon: DollarSign,
     url: "/recebimentos",
-    visible: (role) => role === "admin_geral" || role === "admin",
+    visible: (role) => canAccessRecebimentos(role),
   },
   {
     title: "Comercial",

@@ -70,3 +70,13 @@ export function canAccessCronograma(role: AppRole): boolean {
 export function canEditAllCronograma(role: AppRole): boolean {
   return role === "admin_geral" || role === "admin" || role === "planejamento";
 }
+
+/**
+ * Perfis que veem Recebimentos (rota, menu e card no projeto).
+ * Temporário: só Diretor. Para liberar aos Gerentes basta acrescentar "admin".
+ */
+export const RECEBIMENTOS_ROLES: AppRole[] = ["admin_geral"];
+
+export function canAccessRecebimentos(role: AppRole | null | undefined): boolean {
+  return !!role && RECEBIMENTOS_ROLES.includes(role);
+}

@@ -33,6 +33,7 @@ import Historico from "./pages/Historico";
 import Recebimentos from "./pages/Recebimentos";
 import Agentes from "./pages/Agentes";
 import PainelCobrancas from "./pages/PainelCobrancas";
+import { RECEBIMENTOS_ROLES } from "@/utils/permissions";
 
 const queryClient = new QueryClient();
 
@@ -98,7 +99,7 @@ function AppRoutes() {
       <Route path="/comercial/propostas" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><ComercialPropostas /></ProtectedRoute>} />
       <Route path="/comercial/pipeline" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><ComercialPipeline /></ProtectedRoute>} />
       <Route path="/comercial/relatorios" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><ComercialRelatorios /></ProtectedRoute>} />
-      <Route path="/recebimentos" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><Recebimentos /></ProtectedRoute>} />
+      <Route path="/recebimentos" element={<ProtectedRoute allowedRoles={RECEBIMENTOS_ROLES}><Recebimentos /></ProtectedRoute>} />
       <Route path="/historico" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><Historico /></ProtectedRoute>} />
       <Route path="/painel-cobrancas" element={<ProtectedRoute><PainelCobrancas /></ProtectedRoute>} />
       <Route path="/agentes" element={<ProtectedRoute allowedRoles={["admin_geral"]}><Agentes /></ProtectedRoute>} />

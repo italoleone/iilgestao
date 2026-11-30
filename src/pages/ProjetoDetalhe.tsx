@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { useTimeEntries } from "@/hooks/useSupabaseData";
 import { ProjectBillingScheduleCard } from "@/components/ProjectBillingScheduleCard";
 import { HistoryTimeline } from "@/components/HistoryTimeline";
+import { canAccessRecebimentos } from "@/utils/permissions";
 import { ProjectReceiptsCard } from "@/components/receipts/ProjectReceiptsCard";
 
 interface EditableEntry {
@@ -408,7 +409,7 @@ export default function ProjetoDetalhe() {
           />
         )}
 
-        {canSeeFinancial && (
+        {canAccessRecebimentos(authProfile?.role) && (
           <ProjectReceiptsCard projectId={project.id} saleValue={project.saleValue} userId={authProfile?.id} />
         )}
 
