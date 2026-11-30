@@ -32,6 +32,7 @@ import Demandas from "./pages/Demandas";
 import Historico from "./pages/Historico";
 import Recebimentos from "./pages/Recebimentos";
 import Agentes from "./pages/Agentes";
+import PainelCobrancas from "./pages/PainelCobrancas";
 
 const queryClient = new QueryClient();
 
@@ -99,6 +100,7 @@ function AppRoutes() {
       <Route path="/comercial/relatorios" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><ComercialRelatorios /></ProtectedRoute>} />
       <Route path="/recebimentos" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><Recebimentos /></ProtectedRoute>} />
       <Route path="/historico" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><Historico /></ProtectedRoute>} />
+      <Route path="/painel-cobrancas" element={<ProtectedRoute><PainelCobrancas /></ProtectedRoute>} />
       <Route path="/agentes" element={<ProtectedRoute allowedRoles={["admin_geral"]}><Agentes /></ProtectedRoute>} />
       <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />

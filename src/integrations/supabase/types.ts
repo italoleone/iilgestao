@@ -1733,6 +1733,7 @@ export type Database = {
       }
     }
     Functions: {
+      agent_planning_approver: { Args: never; Returns: string }
       fn_agent_cobranca_tick: { Args: never; Returns: undefined }
       fn_finish_chat_pedido: {
         Args: { _actor: string; _demand_id: string; _kind: string }

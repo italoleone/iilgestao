@@ -3,7 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { requireActiveUser } from "../_shared/auth.ts";
 import { mentionToken, mentionsToPlain } from "../_shared/mentions.ts";
-import { OPEN_STATUSES, OVERDUE_STATUSES, REASON_CATEGORIES, WEEKDAYS, localClock, isDate, formatDate, daysBetween, businessDays, nextRunDay, shouldRun, shouldSimulate, mayDecide, selectOldestPerPerson, APPROVAL_STATUSES, STAGE_STATUS, stageOf, firstStage, planDecision, needsApprovalReminder, type Stage } from "./rules.ts";
+import { OPEN_STATUSES, OVERDUE_STATUSES, REASON_CATEGORIES, WEEKDAYS, localClock, isDate, formatDate, daysBetween, businessDays, nextRunDay, shouldRun, shouldSimulate, mayDecide, selectOldestPerPerson, APPROVAL_STATUSES, STAGE_STATUS, stageOf, firstStage, planDecision, needsApprovalReminder, busyProjetistas, type Stage } from "./rules.ts";
 
 const RequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run"), token: z.string().min(1).max(2048).optional(), force: z.boolean().optional() }).strict(),
@@ -238,7 +238,8 @@ class Agent {
         await updateOne(this.db, "agent_followups", f.id, { status: "cancelado" }); return;
       }
       if (f.reminders < this.settings.max_reminders) {
-        await this.send(f.projetista_id, `Olá, ${person.name.split(" ")[0]}! Pode me atualizar sobre a tarefa **${task.name}** do projeto ${mentionToken("p", project.id, project.name)} e informar a nova data de entrega?`, "lembrete", `${f.id}:lembrete:${this.clock.today}`, f);
+        const planner = await this.profile(this.settings.planning_approver_id ?? null);
+        await this.send(f.projetista_id, `Olá, ${person.name.split(" ")[0]}! Aqui é o Planejamento (${planner?.name ?? "Planejamento"}). Pode me atualizar sobre a tarefa **${task.name}** do projeto ${mentionToken("p", project.id, project.name)} e informar a nova data de entrega?`, "lembrete", `${f.id}:lembrete:${this.clock.today}`, f);
         await updateOne(this.db, "agent_followups", f.id, { reminders: f.reminders + 1, last_reminder_at: new Date().toISOString() });
         this.summary.lembretes++;
       } else {
@@ -256,8 +257,8 @@ class Agent {
       await updateOne(this.db, "agent_followups", f.id, { approval_reminders: (f.approval_reminders ?? 0) + 1, approval_last_reminder_at: new Date().toISOString() });
       this.summary.lembretes++;
     });
-    const open = await allRows<Followup>(() => this.db.from("agent_followups").select("*").in("status", OPEN_STATUSES));
-    const busy = new Set(open.map(f => f.projetista_id));
+    const open = await allRows<Followup>(() => this.db.from("agent_followups").select("*").in("status", OPEN_STATUSES).eq("is_test", this.settings.mode === "teste"));
+    const busy = busyProjetistas(open, this.settings.mode);
     const tasks = await allRows<Task>(() => this.db.from("tasks").select("id,name,project_id,responsible,end_date,status").lt("end_date", this.clock.today).in("status", OVERDUE_STATUSES).not("responsible", "is", null).order("end_date"));
     const active = await allRows<Profile>(() => this.db.from("profiles").select("id,name,status").eq("status", "active"));
     for (const p of active) this.profiles.set(p.id, p);
@@ -268,7 +269,8 @@ class Agent {
       const f = checked<Followup>(await this.db.from("agent_followups").insert({ task_id: task.id, projetista_id: task.responsible, coordenador_id: project.responsible, is_test: this.settings.mode === "teste", old_end_date: task.end_date, status: "aguardando_resposta" }).select("*").single());
       try {
         const person = await this.profile(task.responsible);
-        await this.send(task.responsible, `Olá, ${person?.name.split(" ")[0] ?? "colega"}! Aqui é o Assistente Leone (mensagem automática em nome do Leone).\nA tarefa **${task.name}** do projeto ${mentionToken("p", project.id, project.name)} estava prevista para ${formatDate(task.end_date)} e está atrasada há ${daysBetween(task.end_date ?? this.clock.today, this.clock.today)} dias.\nPode me contar o que aconteceu e qual a nova data de entrega?`, "cobranca", `${f.id}:cobranca`, f);
+        const planner = await this.profile(this.settings.planning_approver_id ?? null);
+        await this.send(task.responsible, `Olá, ${person?.name.split(" ")[0] ?? "colega"}! Aqui é o Planejamento da Leone (mensagem automática em nome de ${planner?.name ?? "Planejamento"}).\nA tarefa **${task.name}** do projeto ${mentionToken("p", project.id, project.name)} estava prevista para ${formatDate(task.end_date)} e está atrasada há ${daysBetween(task.end_date ?? this.clock.today, this.clock.today)} dias.\nPode me contar o que aconteceu e qual a nova data de entrega?`, "cobranca", `${f.id}:cobranca`, f);
         this.summary.cobrancas_criadas++;
       } catch (error) {
         // A missing initial message must not leave an invisible open collection.

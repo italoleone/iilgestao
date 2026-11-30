@@ -50,6 +50,13 @@
       "when": 1795787889189,
       "tag": "0006_project_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796058695264,
+      "tag": "0007_painel_cobrancas_leitura",
+      "breakpoints": true
     }
   ]
 }

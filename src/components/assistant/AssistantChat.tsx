@@ -9,8 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAssistantChat } from "@/hooks/useAssistantChat";
+import { usePlanningApprover } from "@/hooks/usePlanningApprover";
 import { supabase } from "@/integrations/supabase/client";
-import { callAssistant, callChatPedido, messageActions, timestampBR, type MessageActionId, type ChatMessage } from "@/lib/assistant";
+import { callAssistant, callChatPedido, messageActions, senderLabel, timestampBR, type MessageActionId, type ChatMessage } from "@/lib/assistant";
 import { chatSendAction } from "@/lib/demandRequests";
 import { encodeDraft, isPedido, mentionsToPlain, splitMentions, type Mention } from "@/lib/mentions";
 import { MentionPicker, activeMentionQuery, filterMentionOptions, useMentionOptions } from "./MentionPicker";
@@ -31,7 +32,7 @@ export async function callChatAssistant(body: { action: "reply" } | { action: "d
 }
 
 const chip = "mx-0.5 inline-flex items-center rounded-full bg-accent/20 px-2 py-0.5 align-baseline text-xs font-semibold";
-function MessageBody({ body, onProject }: { body: string; onProject: (id: string) => void }) {
+export function MessageBody({ body, onProject }: { body: string; onProject: (id: string) => void }) {
   return <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{splitMentions(body).map((piece, i) => typeof piece !== "string"
     ? piece.type === "p"
       ? <button key={i} type="button" className={cn(chip, "hover:bg-accent/40")} onClick={() => onProject(piece.id)}>@{piece.name}</button>
@@ -72,6 +73,8 @@ export function AssistantChat() {
   const reading = useRef(false);
   const latestKnown = useRef<string | null>(null);
   const nearBottom = useRef(true);
+  const planner = usePlanningApprover(!!profile?.id);
+  const plannerName = planner.data?.name ?? null;
   const rows = useMemo(() => {
     const map = new Map((messages.data?.pages.flatMap(p => p.rows) ?? []).map(m => [m.id, m]));
     return [...map.values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
@@ -88,13 +91,13 @@ export function AssistantChat() {
     if (!latest) return;
     if (latestKnown.current && latestKnown.current !== latest.id && latest.sender === "agente" && !open && !latest.read_at) {
       toast.custom(id => <Button variant="outline" className="h-auto w-full max-w-sm flex-col items-start gap-1 whitespace-normal bg-popover p-4 text-left shadow-lg" onClick={() => { setOpen(true); toast.dismiss(id); }}>
-        <span className="flex items-center gap-2 font-semibold"><Bot className="h-4 w-4" /> Assistente Leone: nova mensagem</span>
+        <span className="flex items-center gap-2 font-semibold"><Bot className="h-4 w-4" /> {senderLabel(latest, plannerName)}: nova mensagem</span>
         <span className="line-clamp-2 text-xs text-muted-foreground break-words">{mentionsToPlain(latest.body).replace(/\*\*/g, "").slice(0, 180)}</span>
       </Button>, { id: `assistant-message-${latest.id}`, duration: 8000, position: "bottom-right", style: { bottom: "80px" } });
     }
     latestKnown.current = latest.id;
     if (open && nearBottom.current) bottom.current?.scrollIntoView({ block: "end" });
-  }, [rows, open]);
+  }, [rows, open, plannerName]);
   useEffect(() => {
     if (!open || !profile?.id || !unread.data || reading.current) return;
     reading.current = true;
@@ -186,6 +189,7 @@ export function AssistantChat() {
             <div className="space-y-4" role="log" aria-label="Mensagens do Assistente Leone">
               {rows.map(m => <article key={m.id} className={cn("flex", m.sender === "usuario" ? "justify-end" : "justify-start")}>
                 <div className={cn("max-w-[90%] min-w-0 rounded-lg px-3 py-2.5", m.sender === "usuario" ? "bg-primary text-primary-foreground" : "border bg-muted text-foreground")}>
+                  {m.sender === "agente" && <p className="mb-1 text-[11px] font-semibold text-muted-foreground">{senderLabel(m, plannerName)}</p>}
                   <MessageBody body={m.body} onProject={openProject} />
                   {m.task_id && m.kind === "cobranca" && <Button asChild variant="link" size="sm" className="mt-1 h-auto px-0 text-xs"><Link to={`/tarefas/${m.task_id}`} onClick={() => setOpen(false)}>Abrir tarefa <ExternalLink className="h-3 w-3" /></Link></Button>}
                   {messageActions(m.actions).length > 0 && <div className="mt-3 flex flex-wrap gap-2">

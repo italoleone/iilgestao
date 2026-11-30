@@ -29,7 +29,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth, type AppRole } from "@/contexts/AuthContext";
 import { LeoneLogo } from "@/components/LeoneLogo";
 import { cn } from "@/lib/utils";
-import { canAccessAgents } from "@/lib/assistant";
+import { canAccessAgents, canAccessCobrancasPanel } from "@/lib/assistant";
+import { usePlanningApprover } from "@/hooks/usePlanningApprover";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import {
   canAccessPlanejamento,
@@ -51,7 +54,8 @@ interface NavModule {
   icon: typeof LayoutDashboard;
   url?: string;
   /** Function that decides if this module is visible for the given role */
-  visible?: (role: AppRole) => boolean;
+  visible?: (role: AppRole, userId?: string, plannerId?: string | null) => boolean;
+  badge?: boolean;
   children?: { title: string; url: string; icon: typeof LayoutDashboard }[];
 }
 
@@ -128,6 +132,13 @@ const modules: NavModule[] = [
     visible: (role) => role !== "projetista",
   },
   {
+    title: "Painel de cobranças",
+    icon: ClipboardCheck,
+    url: "/painel-cobrancas",
+    visible: (role, userId, plannerId) => canAccessCobrancasPanel(role, userId, plannerId),
+    badge: true,
+  },
+  {
     title: "Agentes",
     icon: Bot,
     url: "/agentes",
@@ -142,10 +153,20 @@ export function AppSidebar() {
   const [hoveredModule, setHoveredModule] = useState<string | null>(null);
 
   const userRole: AppRole = profile?.role || "projetista";
+  const planner = usePlanningApprover(!!profile?.id);
+  const panelAllowed = canAccessCobrancasPanel(userRole, profile?.id, planner.data?.id);
+  const planningPending = useQuery({
+    queryKey: ["painel-cobrancas-badge"], enabled: panelAllowed, refetchInterval: 60000, refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const { count, error } = await supabase.from("agent_followups").select("id", { count: "exact", head: true }).eq("status", "aguardando_planejamento").eq("is_test", false);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
 
   const visibleModules = modules.filter((m) => {
     if (!m.visible) return true;
-    return m.visible(userRole);
+    return m.visible(userRole, profile?.id, planner.data?.id);
   });
 
   // Filter children for projetista
@@ -215,6 +236,7 @@ export function AppSidebar() {
                 >
                   <Icon className="h-5 w-5" />
                 </button>
+                {mod.badge && !!planningPending.data && <span className="pointer-events-none absolute right-1 -top-1 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-4 text-destructive-foreground" aria-label={`${planningPending.data} aguardando planejamento`}>{planningPending.data}</span>}
 
                 {/* Hover flyout */}
                 {hoveredModule === mod.title && (

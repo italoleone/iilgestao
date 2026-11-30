@@ -38,6 +38,19 @@ export function canSeeDelayReasons(role: string, userId: string, taskResponsible
   return ["admin_geral", "admin", "planejamento"].includes(role) || userId === taskResponsible || userId === projectResponsible;
 }
 export function canAccessAgents(role: string) { return role === "admin_geral"; }
+export function canAccessCobrancasPanel(role: string, userId: string | undefined, plannerId: string | null | undefined) {
+  return role === "admin_geral" || (!!userId && userId === plannerId);
+}
+/** Agent messages tied to a collection are shown as sent by the planning approver. */
+export function senderLabel(m: Pick<ChatMessage, "sender" | "followup_id">, plannerName: string | null | undefined) {
+  return m.sender === "agente" && m.followup_id ? `Planejamento · ${plannerName ?? "Planejamento"}` : "Assistente Leone";
+}
+/** The pending final-stage approval message (planning) a user can still decide. */
+export function pendingPlanningApproval(messages: Pick<ChatMessage, "id" | "user_id" | "kind" | "action_taken" | "actions" | "created_at">[], userId: string) {
+  return messages.filter(m => m.user_id === userId && m.kind === "aprovacao" && !m.action_taken && Array.isArray(m.actions)
+    && m.actions.some(a => !!a && typeof a === "object" && !Array.isArray(a) && a.stage === "planejamento"))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+}
 export function needsActivationConfirmation(previous: string, next: string) { return previous !== "ativo" && next === "ativo"; }
 export function validateAgentSettings(settings: AgentSettings): string | null {
   if (!["teste", "ativo", "desligado"].includes(settings.mode)) return "Selecione um modo válido.";

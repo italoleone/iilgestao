@@ -80,4 +80,8 @@ export function selectOldestPerPerson<T extends { responsible: string | null; en
     if (selected.length === cap) break;
   }
   return selected;
+}// Only collections of the current mode (test vs real) block a new collection for the same person.
+export function busyProjetistas(open: { projetista_id: string; is_test: boolean }[], mode: string) {
+  const test = mode === "teste";
+  return new Set(open.filter(f => f.is_test === test).map(f => f.projetista_id));
 }

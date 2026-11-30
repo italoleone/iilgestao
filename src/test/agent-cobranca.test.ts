@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { businessDays, isDate, localClock, mayDecide, nextRunDay, selectOldestPerPerson, shouldRun, shouldSimulate } from "../../supabase/functions/agent-cobranca/rules";
+import { busyProjetistas, businessDays, isDate, localClock, mayDecide, nextRunDay, selectOldestPerPerson, shouldRun, shouldSimulate } from "../../supabase/functions/agent-cobranca/rules";
 
 describe("Assistente Leone — regras de cobrança", () => {
   it("usa o dia e hora de São Paulo, inclusive ao cruzar a meia-noite UTC", () => {
@@ -50,5 +50,10 @@ describe("Assistente Leone — regras de cobrança", () => {
   it("modo teste limita novas cobranças a cinco", () => {
     const tasks = Array.from({ length: 8 }, (_, n) => ({ id: String(n), responsible: `pessoa-${n}`, end_date: "2026-11-01", status: "nao_iniciada" }));
     expect(selectOldestPerPerson(tasks, new Set(), "2026-11-26", 5)).toHaveLength(5);
+  });
+  it("cobrança de teste aberta não bloqueia a cobrança real da mesma pessoa", () => {
+    const open = [{ projetista_id: "ana", is_test: true }, { projetista_id: "bruno", is_test: false }];
+    expect(busyProjetistas(open, "ativo")).toEqual(new Set(["bruno"]));
+    expect(busyProjetistas(open, "teste")).toEqual(new Set(["ana"]));
   });
 });
