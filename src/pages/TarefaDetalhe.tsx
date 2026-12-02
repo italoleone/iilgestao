@@ -2,6 +2,7 @@ import { TaskClientDeliveryDialog } from "@/components/TaskClientDeliveryDialog"
 import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDelivery";
 import { formatAuditDate } from "@/lib/audit";
 import { isTaskFinished } from "@/lib/taskStatus";
+import { canExecuteOwnTask } from "@/lib/taskExecution";
 import { validationBadge } from "@/lib/validationDue";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -241,7 +242,7 @@ export default function TarefaDetalhe() {
   const canValidate = isProjectCoordinator || role === "admin_geral" || role === "admin";
 
   // O que cada status permite
-  const canPlay = (isTaskResponsible && ["nao_iniciada", "pausada", "reprovada", "em_andamento"].includes(task?.status || "")) || (canValidate && task?.status === "aguardando_validacao");
+  const canPlay = canExecuteOwnTask(task, profile?.id) || (canValidate && task?.status === "aguardando_validacao");
   const canSendValidation = isTaskResponsible && task?.status === "pausada";
   const canApproveReject = canValidate && task?.status === "aguardando_validacao";
   const canSendClient = canSendTaskToClient(profile?.role, profile?.id, project?.responsible) && !!task && isAwaitingClientDelivery(task.status);

@@ -19,3 +19,4 @@
 - Task completion is defined only in the secret-free `_shared/taskStatus.ts`, re-exported to the frontend; this keeps historical finished states consistent with collection rules.
 - Client sends are per task, recorded by a trigger after the task guard; the invoker batch RPC changes all selected approved tasks atomically and uses database time and actor to prevent forged metadata.
 - Project suggestions and stored stage progress retain the pre-delivery rules; the deprecated project_deliveries table is unused and preserved to avoid destructive migration-history changes.
+- Own-task execution and coordinator list visibility use the secret-free taskExecution helpers so list and detail controls cannot diverge by access role.

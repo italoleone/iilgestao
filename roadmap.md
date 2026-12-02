@@ -1,4 +1,7 @@
 # Assistente Leone
+# Correção de tarefas próprias
+- [x] Incluir tarefas próprias dos coordenadores e controles de execução por responsável; 121 testes de regras passaram, DO + RAISE de Daniel confirmou início/timer e rollback no banco real; versão 2026-12-02.5 sem publicar.
+- [ ] Conferir controles com Daniel no preview: sessão dessa conta não autorizada; sessão disponível do Diretor exige 2FA.
 - [x] Corrigir visibilidade, filtros e atualização dos pedidos em Demandas.
 - [x] Preservar nomes nas descrições e corrigir os sete pedidos existentes.
 - [x] Adicionar conversa, respostas e conclusões com aviso único e permissões no servidor.

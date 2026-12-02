@@ -2,6 +2,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { TaskClientDeliveryDialog } from "@/components/TaskClientDeliveryDialog";
 import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDelivery";
 import { isTaskFinished } from "@/lib/taskStatus";
+import { canExecuteOwnTask, isCoordinatorTaskVisible } from "@/lib/taskExecution";
 import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -264,7 +265,7 @@ export default function Tarefas() {
     //    sem esconder validações destinadas ao coordenador do projeto.
     let filtered = role === "projetista"
       ? tasks
-      : tasks.filter(t => (t.start_date && t.end_date) || pendingValidationForMe(t) || (isAdminRole && t.status === "aguardando_validacao"));
+      : tasks.filter(t => (t.start_date && t.end_date) || (role === "coordenador" && t.responsible === profile.id) || pendingValidationForMe(t) || (isAdminRole && t.status === "aguardando_validacao"));
 
     // 2. Filtro por papel
     if (role === "projetista") {
@@ -274,9 +275,9 @@ export default function Tarefas() {
         || pendingValidationForMe(t)
       );
     } else if (role === "coordenador") {
-      // Coordenador vê tarefas dos projetos onde ele é o responsible
+      // Coordenador vê projetos que coordena e tarefas atribuídas a ele.
       filtered = filtered.filter(t =>
-        myCoordinatedProjectIds.has(t.project_id) &&
+        isCoordinatorTaskVisible(t, profile.id, myCoordinatedProjectIds) &&
         (filterProject === "all" || t.project_id === filterProject)
       );
     } else if (role === "planejamento") {
@@ -538,8 +539,7 @@ export default function Tarefas() {
               const overdue = isOverdue(task);
               const hasActiveTimer = getTimerForTask(activeTimers, task.id).length > 0;
               const isMyTimer = activeTimerTaskId === task.id;
-              const canPlayTimer = role === "projetista" &&
-                ["nao_iniciada", "pausada", "reprovada", "em_andamento"].includes(task.status);
+              const canPlayTimer = canExecuteOwnTask(task, profile?.id);
 
               return (
                 <Card
