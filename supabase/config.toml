@@ -4,3 +4,5 @@ project_id = "mkcxztsooporzynbxlwn"
 verify_jwt = false
 [functions.chat-pedido]
 verify_jwt = false
+[functions.limpeza-pdfs]
+verify_jwt = false

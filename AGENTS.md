@@ -12,3 +12,6 @@
 - The "Painel de cobranças" is read-only over agent data; planning decisions there reuse agent-cobranca `decide` with the pending planning-stage approval message, never a separate path.
 - Validation deadline (`tasks.validation_due_date`, 1 business day) is set only by the `trg_tasks_validation_due` trigger, named to run after `trg_tasks_guard`; late validation counts against the coordinator, never the projetista.
 - Late-validation collections live in `agent_validation_followups` (one row per recipient per day); they only send chat messages when `agent_settings.validation_followups_enabled` is on and the agent is active, otherwise they are panel previews.
+- Financial tables and audit_log carry a RESTRICTIVE policy calling `is_fin_admin()` (admin_geral/admin AND JWT aal2); the frontend `MfaGate` forces TOTP for those roles so the DB rule and the UI agree.
+- `profiles` is read through `PROFILE_COLUMNS` (src/lib/mfa.ts), never `select("*")`: authenticated has column-level SELECT and the legacy cost_per_hour is not granted.
+- PDF retention lives in `supabase/functions/limpeza-pdfs` (cron token from agent_secrets); it only counts while `agent_settings.pdf_cleanup_enabled` is false, deletes via the Storage API and records removals in `removed_task_files` so task screens can explain missing files.

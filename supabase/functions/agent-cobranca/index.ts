@@ -403,6 +403,7 @@ Deno.serve(async (req: Request) => {
       if (!result.ok) return result.response;
       auth = result;
       if (body.action === "run" && auth.role !== "admin_geral") return json({ error: "Somente o Diretor pode rodar agora." }, 403);
+      if (body.action === "run" && result.aal !== "aal2") return json({ error: "Confirme a verificação em duas etapas para continuar." }, 403);
     }
     const settings = checked<Settings | null>(await db.from("agent_settings").select("*").eq("id", 1).maybeSingle());
     if (!settings) throw new HttpError(400, "As configurações do Assistente Leone não foram cadastradas.");
@@ -438,7 +439,7 @@ Deno.serve(async (req: Request) => {
       try { await agent.pause(error); } catch (pauseError) { console.error("Falha ao registrar pausa do assistente", pauseError instanceof Error ? pauseError.message : "Erro desconhecido"); }
     }
     if (req.signal.aborted) return json({ error: "Solicitação interrompida." }, 499);
-    return json({ error: error instanceof Error ? error.message : "Não foi possível executar o Assistente Leone.", ...(agent ? { resumo: agent.summary } : {}) }, error instanceof HttpError ? error.status : 500);
+    return json({ error: error instanceof HttpError || error instanceof AiError ? error.message : "Não foi possível executar o Assistente Leone.", ...(agent ? { resumo: agent.summary } : {}) }, error instanceof HttpError ? error.status : 500);
   } finally {
     if (db && lease) {
       const { error } = await db.from("agent_settings").update({ updated_at: new Date().toISOString() }).eq("id", 1).eq("updated_at", lease);

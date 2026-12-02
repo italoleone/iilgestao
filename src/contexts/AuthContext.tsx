@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { loadMfaStatus, PROFILE_COLUMNS, type MfaStatus } from "@/lib/mfa";
 
 export type AppRole = "admin_geral" | "admin" | "planejamento" | "coordenador" | "projetista";
 
@@ -22,6 +23,8 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  mfaStatus: MfaStatus;
+  refreshMfa: () => Promise<void>;
   canAccessFinanceiro: boolean;
   canAccessComercial: boolean;
   canAccessPlanejamento: boolean;
@@ -41,10 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingApproval, setPendingApproval] = useState(false);
+  const [mfaStatus, setMfaStatus] = useState<MfaStatus>("checking");
 
   const fetchProfileOnce = async (userId: string) => {
     return await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
     ]);
   };
@@ -91,6 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const loadedRole = (roleData?.role as AppRole) || "projetista";
+    try {
+      setMfaStatus(await loadMfaStatus(loadedRole));
+    } catch (err) {
+      console.warn("[Auth] MFA status failed:", err);
+      setMfaStatus(loadedRole === "admin_geral" || loadedRole === "admin" ? "verify" : "not_required");
+    }
     setProfile({
       id: profileData.id,
       name: profileData.name,
@@ -146,6 +157,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) await fetchProfile(user.id);
   };
 
+  const refreshMfa = async () => {
+    setMfaStatus(await loadMfaStatus(profile?.role));
+  };
+
   const role = profile?.role;
   const canAccessFinanceiro = role === "admin_geral" || role === "admin";
   const canAccessComercial = role === "admin_geral" || role === "admin";
@@ -168,6 +183,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signOut,
         refreshProfile,
+        mfaStatus,
+        refreshMfa,
         canAccessFinanceiro,
         canAccessComercial,
         canAccessPlanejamento,

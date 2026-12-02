@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/mfa";
 import { useEffect, useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,7 +54,7 @@ export default function Usuarios() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data: profiles } = await supabase.from("profiles").select("*");
+    const { data: profiles } = await supabase.from("profiles").select(PROFILE_COLUMNS);
     const { data: roles } = await supabase.from("user_roles").select("*");
     const costMap = new Map<string, number>();
     if (canAccessFinanceiro) {

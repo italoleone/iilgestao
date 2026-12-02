@@ -1,6 +1,18 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-export type AuthOk = { ok: true; userId: string; role: string | null; admin: any };
+export type AuthOk = { ok: true; userId: string; role: string | null; aal: string | null; admin: any };
+
+/** Lê o nível de garantia (aal1/aal2) do token já validado pelo Auth. */
+export function tokenAal(authHeader: string | null): string | null {
+  try {
+    const part = (authHeader ?? "").replace(/^Bearer\s+/i, "").split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+    return JSON.parse(atob(b64))?.aal ?? null;
+  } catch {
+    return null;
+  }
+}
 export type AuthFail = { ok: false; response: Response };
 
 /**
@@ -39,11 +51,19 @@ export async function requireActiveUser(
 
   if (!profile || (profile as any).status !== "active") return json(403, "Acesso negado");
 
-  return { ok: true, userId, role: (roleRow as any)?.role ?? null, admin };
+  return { ok: true, userId, role: (roleRow as any)?.role ?? null, aal: tokenAal(authHeader), admin };
 }
 
 export function forbidden(corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify({ error: "Acesso negado" }), {
+    status: 403,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/** Diretor/Gerente precisam ter confirmado o código do app autenticador nesta sessão. */
+export function needsAal2(corsHeaders: Record<string, string>): Response {
+  return new Response(JSON.stringify({ error: "Confirme a verificação em duas etapas para continuar." }), {
     status: 403,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });

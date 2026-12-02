@@ -8,9 +8,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Lock, Mail, Briefcase } from "lucide-react";
 import { toast } from "sonner";
+import { MfaAccountCard } from "@/components/MfaAccountCard";
 
 export default function Perfil() {
-  const { profile, refreshProfile, canAccessFinanceiro } = useAuth();
+  const { profile, refreshProfile, canAccessFinanceiro, isDiretorOrGerente } = useAuth();
   const [name, setName] = useState("");
   const [discipline, setDiscipline] = useState("");
   const [costPerHour, setCostPerHour] = useState("");
@@ -89,6 +90,8 @@ export default function Perfil() {
           <h1 className="text-2xl font-bold">Meu Perfil</h1>
           <p className="text-muted-foreground mt-1">Gerencie suas informações</p>
         </div>
+
+        {isDiretorOrGerente && <MfaAccountCard />}
 
         {/* Avatar + Info */}
         <Card className="shadow-sm animate-reveal-up delay-1" style={{ animationFillMode: "backwards" }}>

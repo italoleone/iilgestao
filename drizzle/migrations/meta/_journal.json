@@ -71,6 +71,13 @@
       "when": 1796210669609,
       "tag": "0009_flag_cobranca_validacao",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796212179456,
+      "tag": "0010_seguranca_2fa_anon_limpeza_pdfs",
+      "breakpoints": true
     }
   ]
 }

@@ -217,6 +217,7 @@ export type Database = {
           last_run_date: string | null
           max_reminders: number
           mode: string
+          pdf_cleanup_enabled: boolean
           planning_approver_id: string | null
           run_hour: number
           run_weekdays: number[]
@@ -231,6 +232,7 @@ export type Database = {
           last_run_date?: string | null
           max_reminders?: number
           mode?: string
+          pdf_cleanup_enabled?: boolean
           planning_approver_id?: string | null
           run_hour?: number
           run_weekdays?: number[]
@@ -244,6 +246,7 @@ export type Database = {
           last_run_date?: string | null
           max_reminders?: number
           mode?: string
+          pdf_cleanup_enabled?: boolean
           planning_approver_id?: string | null
           run_hour?: number
           run_weekdays?: number[]
@@ -992,6 +995,43 @@ export type Database = {
           },
         ]
       }
+      pdf_cleanup_runs: {
+        Row: {
+          by_bucket: NonNullable<Json>
+          enabled: boolean
+          error: string | null
+          files_count: number
+          id: number
+          rows_deleted: number
+          run_at: string
+          total_bytes: number
+          triggered_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          by_bucket?: NonNullable<Json>
+          enabled: boolean
+          error?: string | null
+          files_count?: number
+          id?: number
+          rows_deleted?: number
+          run_at?: string
+          total_bytes?: number
+          triggered_by?: string
+        }
+        Update: {
+          by_bucket?: NonNullable<Json>
+          enabled?: boolean
+          error?: string | null
+          files_count?: number
+          id?: number
+          rows_deleted?: number
+          run_at?: string
+          total_bytes?: number
+          triggered_by?: string
+        }
+        Relationships: []
+      }
       profile_costs: {
         Row: {
           cost_per_hour: number
@@ -1464,6 +1504,34 @@ export type Database = {
           },
         ]
       }
+      removed_task_files: {
+        Row: {
+          bucket: string
+          file_name: string | null
+          file_path: string
+          id: string
+          removed_at: string
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          file_name?: string | null
+          file_path: string
+          id?: string
+          removed_at?: string
+          task_id?: string | null
+        }
+        Update: {
+          bucket?: string
+          file_name?: string | null
+          file_path?: string
+          id?: string
+          removed_at?: string
+          task_id?: string | null
+        }
+        Relationships: []
+      }
       schedule_allocations: {
         Row: {
           coordenador_id: string
@@ -1843,8 +1911,21 @@ export type Database = {
         Args: { _actor: string; _demand_id: string; _kind: string }
         Returns: boolean
       }
+      fn_limpeza_pdfs_tick: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       fn_next_business_day: { Args: { _d: string }; Returns: string }
       fn_norm_nome: { Args: { t: string }; Returns: string }
+      fn_pdf_cleanup_candidates: {
+        Args: { _days?: number }
+        Returns: {
+          bucket_id: string
+          created_at: string
+          name: string
+          size: number
+        }[]
+      }
       fn_resolve_profile: { Args: { nome: string }; Returns: string }
       fn_respond_chat_pedido: {
         Args: { _actor: string; _body: string; _demand_id: string }
@@ -1867,7 +1948,9 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_aal2: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_fin_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role:

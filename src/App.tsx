@@ -34,12 +34,13 @@ import Recebimentos from "./pages/Recebimentos";
 import Agentes from "./pages/Agentes";
 import PainelCobrancas from "./pages/PainelCobrancas";
 import { RECEBIMENTOS_ROLES } from "@/utils/permissions";
+import { MfaGate } from "@/components/MfaGate";
 
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
-  const { user, profile, loading, pendingApproval } = useAuth();
-  if (loading) {
+  const { user, profile, loading, pendingApproval, mfaStatus } = useAuth();
+  if (loading || (user && profile && mfaStatus === "checking")) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center space-y-2">
@@ -51,6 +52,7 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
   }
   if (pendingApproval) return <Navigate to="/login" replace />;
   if (!user) return <Navigate to="/login" replace />;
+  if (profile && (mfaStatus === "enroll" || mfaStatus === "verify")) return <MfaGate />;
     if (allowedRoles && profile && !allowedRoles.includes(profile.role)) {
     // Redirect based on role
     if (profile.role === "projetista") return <Navigate to="/tarefas" replace />;
@@ -86,7 +88,7 @@ function AppRoutes() {
       <Route path="/tarefas/:id" element={<ProtectedRoute><TarefaDetalhe /></ProtectedRoute>} />
       <Route path="/demandas" element={<ProtectedRoute><Demandas /></ProtectedRoute>} />
       <Route path="/cronograma" element={<ProtectedRoute allowedRoles={["admin_geral", "admin", "planejamento", "coordenador"]}><Cronograma /></ProtectedRoute>} />
-      <Route path="/bonificacao" element={<ProtectedRoute allowedRoles={["admin_geral", "admin", "planejamento"]}><Bonificacao /></ProtectedRoute>} />
+      <Route path="/bonificacao" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><Bonificacao /></ProtectedRoute>} />
       <Route path="/financeiro" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><FinanceiroDashboard /></ProtectedRoute>} />
       <Route path="/financeiro/receber" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><FinanceiroReceber /></ProtectedRoute>} />
       <Route path="/financeiro/pagar" element={<ProtectedRoute allowedRoles={["admin_geral", "admin"]}><FinanceiroPagar /></ProtectedRoute>} />

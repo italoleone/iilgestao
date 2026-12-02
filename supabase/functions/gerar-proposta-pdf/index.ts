@@ -5,7 +5,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 import JSZip from "npm:jszip@3";
-import { requireActiveUser, forbidden } from "../_shared/auth.ts";
+import { requireActiveUser, forbidden, needsAal2 } from "../_shared/auth.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -84,6 +84,7 @@ Deno.serve(async (req) => {
   const auth = await requireActiveUser(req, corsHeaders);
   if (!auth.ok) return auth.response;
   if (auth.role !== "admin_geral" && auth.role !== "admin") return forbidden(corsHeaders);
+  if (auth.aal !== "aal2") return needsAal2(corsHeaders);
 
   try {
     const { proposal_id } = await req.json();
@@ -196,7 +197,7 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error("Error generating proposal document:", err);
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: "Não foi possível gerar o documento da proposta." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

@@ -1,4 +1,4 @@
-import { requireActiveUser, forbidden } from "../_shared/auth.ts";
+import { requireActiveUser, forbidden, needsAal2 } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +20,7 @@ Deno.serve(async (req) => {
   const auth = await requireActiveUser(req, corsHeaders);
   if (!auth.ok) return auth.response;
   if (auth.role !== "admin_geral") return forbidden(corsHeaders);
+  if (auth.aal !== "aal2") return needsAal2(corsHeaders);
 
   try {
     let body: any;
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
 
     if (action === "deactivate") {
       const { error: tErr } = await admin.rpc("fn_stop_timer_for_user", { _user_id: user_id });
-      if (tErr) return json(500, { error: "Erro ao encerrar o timer ativo: " + tErr.message });
+      if (tErr) { console.error("stop timer", tErr); return json(500, { error: "Erro ao encerrar o timer ativo." }); }
       status = "inactive"; ban = "876000h";
     } else if (action === "reject") {
       status = "rejected"; ban = "876000h";
@@ -46,13 +47,14 @@ Deno.serve(async (req) => {
     }
 
     const { error: pErr } = await admin.from("profiles").update({ status }).eq("id", user_id);
-    if (pErr) return json(500, { error: "Erro ao atualizar o status: " + pErr.message });
+    if (pErr) { console.error("update status", pErr); return json(500, { error: "Erro ao atualizar o status." }); }
 
     const { error: bErr } = await admin.auth.admin.updateUserById(user_id, { ban_duration: ban });
-    if (bErr) return json(500, { error: "Erro ao atualizar o acesso do usuário: " + bErr.message });
+    if (bErr) { console.error("update ban", bErr); return json(500, { error: "Erro ao atualizar o acesso do usuário." }); }
 
     return json(200, { success: true });
   } catch (e) {
-    return json(500, { error: "Erro inesperado: " + ((e as Error).message ?? "desconhecido") });
+    console.error("admin-set-user-status", e);
+    return json(500, { error: "Erro inesperado. Tente novamente." });
   }
 });

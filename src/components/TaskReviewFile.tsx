@@ -59,6 +59,7 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
 
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [autoRemoved, setAutoRemoved] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [numPages, setNumPages] = useState(0);
@@ -92,9 +93,17 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
         .from("task-files")
         .createSignedUrl(data.file_path, 3600);
       setPdfUrl(signed?.signedUrl || null);
+      // Arquivo some do armazenamento após 20 dias: avisa em vez de mostrar erro.
+      setAutoRemoved(!signed?.signedUrl);
     } else {
       setAttachment(null);
       setPdfUrl(null);
+      const { data: removed } = await supabase
+        .from("removed_task_files")
+        .select("id")
+        .eq("task_id", taskId)
+        .limit(1);
+      setAutoRemoved((removed?.length ?? 0) > 0);
     }
   }, [taskId]);
 
@@ -181,6 +190,7 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <p className="text-[11px] text-muted-foreground">PDFs de conferência ficam disponíveis por 20 dias.</p>
         {/* Upload section - only responsible */}
         {isResponsible && (
           <div className="flex items-center gap-3 flex-wrap">
@@ -255,7 +265,7 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
           </div>
         ) : (
           <p className="text-sm text-muted-foreground text-center py-6">
-            Nenhum PDF anexado (opcional).
+            {autoRemoved ? "PDF removido automaticamente após 20 dias" : "Nenhum PDF anexado (opcional)."}
           </p>
         )}
 

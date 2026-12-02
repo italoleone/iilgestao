@@ -60,7 +60,7 @@ export function getTaskFilter(role: AppRole, userId: string): TaskFilter {
 }
 
 export function canAccessBonificacao(role: AppRole): boolean {
-  return role === "admin_geral" || role === "admin" || role === "planejamento";
+  return role === "admin_geral" || role === "admin";
 }
 
 export function canAccessCronograma(role: AppRole): boolean {
@@ -73,9 +73,9 @@ export function canEditAllCronograma(role: AppRole): boolean {
 
 /**
  * Perfis que veem Recebimentos (rota, menu e card no projeto).
- * Temporário: só Diretor. Para liberar aos Gerentes basta acrescentar "admin".
+ * Diretor e Gerente (mesmos perfis do Financeiro).
  */
-export const RECEBIMENTOS_ROLES: AppRole[] = ["admin_geral"];
+export const RECEBIMENTOS_ROLES: AppRole[] = ["admin_geral", "admin"];
 
 export function canAccessRecebimentos(role: AppRole | null | undefined): boolean {
   return !!role && RECEBIMENTOS_ROLES.includes(role);

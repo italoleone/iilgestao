@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/mfa";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { supabase } from "@/integrations/supabase/client";
@@ -332,7 +333,7 @@ export function useActiveProfiles() {
   useEffect(() => {
     supabase
       .from("profiles")
-      .select("*")
+      .select(PROFILE_COLUMNS)
       .eq("status", "active")
       .order("name")
       .then(({ data }) => {
