@@ -1,5 +1,3 @@
-import { canConcludeProject } from "@/lib/projectDeliveries";
-import { useProjectDeliveries } from "@/hooks/useProjectDeliveries";
 import { useState, useMemo } from "react";
 import { formatDateBR } from "@/lib/utils";
 import { AppLayout } from "@/components/AppLayout";
@@ -57,16 +55,27 @@ export default function Projetos() {
   const [filterDiscipline, setFilterDiscipline] = useState<Discipline | "all">("all");
   const [filterStatus, setFilterStatus] = useState<StatusFilter>("ativos");
   const { tasks } = useTasks();
-  const { deliveries } = useProjectDeliveries();
   const canBulk = profile?.role === "admin_geral" || profile?.role === "admin" || profile?.role === "planejamento";
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<ProjectStatus | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
 
-  const suggestedIds = useMemo(() => new Set(projects.filter(p =>
-    p.status !== "concluido" && canConcludeProject(
-      tasks.filter(t => t.projectId === p.id), deliveries.filter(d => d.project_id === p.id)
-    )).map(p => p.id)), [tasks, projects, deliveries]);
+  // Projetos cujas tarefas estão todas entregues (concluida/enviado_cliente) e ainda não concluídos
+  const suggestedIds = useMemo(() => {
+    const byProject = new Map<string, { total: number; done: number }>();
+    for (const t of tasks) {
+      const cur = byProject.get(t.projectId) || { total: 0, done: 0 };
+      cur.total++;
+      if (t.status === "concluida" || t.status === "enviado_cliente") cur.done++;
+      byProject.set(t.projectId, cur);
+    }
+    const set = new Set<string>();
+    for (const p of projects) {
+      const c = byProject.get(p.id);
+      if (c && c.total > 0 && c.done === c.total && p.status !== "concluido") set.add(p.id);
+    }
+    return set;
+  }, [tasks, projects]);
 
   const statusCounts = useMemo(() => {
     const m = {} as Record<StatusFilter, number>;
@@ -262,7 +271,7 @@ export default function Projetos() {
                         <div className="flex flex-col items-start gap-1">
                           <Badge variant="secondary" className={statusColors[p.status]}>{STATUS_LABELS[p.status]}</Badge>
                           {suggestedIds.has(p.id) && (
-                            <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground whitespace-nowrap">Etapas entregues — pode concluir</Badge>
+                            <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground whitespace-nowrap">Tarefas entregues — pode concluir</Badge>
                           )}
                         </div>
                       </td>

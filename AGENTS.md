@@ -17,5 +17,5 @@
 - PDF retention lives in `supabase/functions/limpeza-pdfs` (cron token from agent_secrets); it only counts while `agent_settings.pdf_cleanup_enabled` is false, deletes via the Storage API and records removals in `removed_task_files` so task screens can explain missing files.
 
 - Task completion is defined only in the secret-free `_shared/taskStatus.ts`, re-exported to the frontend; this keeps historical finished states consistent with collection rules.
-- Project delivery snapshots are recorded by the database at insertion; stage progress is derived at read time from tasks and deliveries, preserving existing project JSON and avoiding trigger-driven rewrites.
-- Delivery queries are user-keyed and cached with focus refresh, visibility refresh and minute polling; this keeps stage views current without relying on a new Realtime publication.
+- Client sends are per task, recorded by a trigger after the task guard; the invoker batch RPC changes all selected approved tasks atomically and uses database time and actor to prevent forged metadata.
+- Project suggestions and stored stage progress retain the pre-delivery rules; the deprecated project_deliveries table is unused and preserved to avoid destructive migration-history changes.

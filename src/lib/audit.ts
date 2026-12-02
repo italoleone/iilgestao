@@ -14,7 +14,6 @@ export interface AuditRow {
 }
 
 export const TABLE_LABELS: Record<string, string> = {
-  project_deliveries: "Envio ao cliente",
   tasks: "Tarefa", projects: "Projeto", demands: "Demanda", schedule_allocations: "Cronograma",
   coordenador_projetistas: "Equipe", time_entries: "Horas", receivables: "A receber", payables: "A pagar",
   commercial_proposals: "Proposta", commercial_clients: "Cliente", project_financials: "Valor de venda",
@@ -25,7 +24,7 @@ export const TABLE_LABELS: Record<string, string> = {
 
 export const TABLE_GROUPS: Record<string, string[]> = {
   Tarefas: ["tasks"],
-  Projetos: ["projects", "project_deliveries"],
+  Projetos: ["projects"],
   Demandas: ["demands"],
   Cronograma: ["schedule_allocations", "coordenador_projetistas"],
   Horas: ["time_entries"],
@@ -35,7 +34,7 @@ export const TABLE_GROUPS: Record<string, string[]> = {
 };
 
 const FIELD_LABELS: Record<string, string> = {
-  revision: "Revisão", sent_date: "Data do envio", sent_by: "Enviado por", sheets: "Pranchas / arquivos", task_ids: "Tarefas finalizadas no envio",
+  sent_revision: "Revisão do envio", sent_to_client_at: "Enviado ao cliente em", sent_to_client_by: "Enviado ao cliente por",
   status: "Status", name: "Nome", responsible: "Responsável", start_date: "Início", end_date: "Término",
   estimated_hours: "Horas estimadas", hours_worked: "Horas trabalhadas", deadline: "Prazo",
   rejection_reason: "Motivo da reprovação", is_done: "Feita", description: "Descrição", priority: "Prioridade",
@@ -44,7 +43,7 @@ const FIELD_LABELS: Record<string, string> = {
   amount: "Valor", due_date: "Vencimento", sale_value: "Valor de venda", cost_per_hour: "Valor-hora",
   role: "Perfil", discipline: "Disciplina", client: "Cliente", kanban_assignee_id: "Responsável (Kanban)",
 };
-const PERSON_FIELDS = new Set(["sent_by", "responsible", "assigned_to", "coordenador_id", "projetista_id", "kanban_assignee_id", "created_by", "user_id"]);
+const PERSON_FIELDS = new Set(["sent_to_client_by", "responsible", "assigned_to", "coordenador_id", "projetista_id", "kanban_assignee_id", "created_by", "user_id"]);
 export const HIDDEN_FIELDS = new Set(["status_changed_at", "updated_at", "projetista_nome", "kanban_assignee_nome", "done_at", "created_at"]);
 
 const tz = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -56,6 +55,7 @@ export function formatValue(field: string, v: any, table: string, names: Map<str
     return (table === "projects" ? (STATUS_LABELS as any)[v] : (TASK_STATUS_LABELS as any)[v]) || String(v);
   }
   if (PERSON_FIELDS.has(field)) return names.get(String(v)) || String(v);
+  if (field === "sent_to_client_at" && typeof v === "string") return formatAuditDate(v);
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split("-").reverse().join("/");
   if (typeof v === "object") return JSON.stringify(v);

@@ -1,7 +1,5 @@
 import { isTaskFinished } from "@/lib/taskStatus";
-import { useProjectDeliveries } from "@/hooks/useProjectDeliveries";
-import { ProjectStageDelivery, StageDeliveryBadge } from "@/components/ProjectStageDelivery";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { formatDateBR, parseLocalDate, formatBRL, parseBRL, cn } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "@/components/AppLayout";
@@ -72,8 +70,6 @@ const taskStatusColors: Record<TaskStatus, string> = {
 
 export default function ProjetoDetalhe() {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
-  const { deliveries } = useProjectDeliveries();
   const navigate = useNavigate();
   const { profiles } = useActiveProfiles();
   const { tasks: allTasks } = useTasks();
@@ -422,7 +418,7 @@ export default function ProjetoDetalhe() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><ListChecks className="h-4 w-4" /> Tarefas do Projeto ({projectTasks.length})</CardTitle></CardHeader>
           <CardContent>
             {projectTasks.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma tarefa cadastrada.</p> : (
-              <Accordion type="multiple" defaultValue={searchParams.get("etapa") ? [searchParams.get("etapa") ?? ""] : []} className="w-full">
+              <Accordion type="multiple" className="w-full">
                 {STAGE_NAMES.map((stageName) => {
                   const stageTasks = projectTasks.filter(t => t.stageName === stageName);
                   if (stageTasks.length === 0) return null;
@@ -433,11 +429,9 @@ export default function ProjetoDetalhe() {
                         <div className="flex flex-wrap items-center gap-3 text-left">
                           <span className="font-medium text-sm">{stageName}</span>
                           <Badge variant="secondary" className="text-xs">{completedCount}/{stageTasks.length}</Badge>
-                          <StageDeliveryBadge tasks={stageTasks} deliveries={deliveries.filter(d => d.project_id === project.id && d.stage_name === stageName)} />
                         </div>
                       </AccordionTrigger>
                       <AccordionContent>
-                        <ProjectStageDelivery projectId={project.id} coordinatorId={project.responsible} stageName={stageName} tasks={stageTasks} names={new Map(profiles.map(p => [p.id, p.name]))} />
                         <div className="space-y-2 pt-1">
                           {stageTasks.map(task => {
                             const taskResp = getProfileById(profiles, task.responsible);

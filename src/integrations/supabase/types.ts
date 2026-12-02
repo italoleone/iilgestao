@@ -1801,6 +1801,9 @@ export type Database = {
           project_id: string
           rejection_reason: string | null
           responsible: string | null
+          sent_revision: string | null
+          sent_to_client_at: string | null
+          sent_to_client_by: string | null
           stage_name: string
           start_date: string | null
           status: string
@@ -1820,6 +1823,9 @@ export type Database = {
           project_id: string
           rejection_reason?: string | null
           responsible?: string | null
+          sent_revision?: string | null
+          sent_to_client_at?: string | null
+          sent_to_client_by?: string | null
           stage_name: string
           start_date?: string | null
           status?: string
@@ -1838,6 +1844,9 @@ export type Database = {
           project_id?: string
           rejection_reason?: string | null
           responsible?: string | null
+          sent_revision?: string | null
+          sent_to_client_at?: string | null
+          sent_to_client_by?: string | null
           stage_name?: string
           start_date?: string | null
           status?: string
@@ -1857,6 +1866,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_sent_to_client_by_fkey"
+            columns: ["sent_to_client_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1985,6 +2001,10 @@ export type Database = {
       fn_respond_chat_pedido: {
         Args: { _actor: string; _body: string; _demand_id: string }
         Returns: string
+      }
+      fn_send_tasks_to_client: {
+        Args: { _revision?: string; _task_ids: string[] }
+        Returns: number
       }
       fn_start_timer: {
         Args: { _project_id: string; _task_id: string }

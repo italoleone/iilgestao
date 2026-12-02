@@ -1,3 +1,6 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { TaskClientDeliveryDialog } from "@/components/TaskClientDeliveryDialog";
+import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDelivery";
 import { isTaskFinished } from "@/lib/taskStatus";
 import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { useState, useMemo, useEffect, useCallback } from "react";
@@ -139,6 +142,9 @@ export default function Tarefas() {
   const [search, setSearch] = useState("");
   const [filterProject, setFilterProject] = useState("all");
   const [filterStatus, setFilterStatus] = useState<TaskStatus | "all">("all");
+  const [awaitingSend, setAwaitingSend] = useState(false);
+  const [selectedSend, setSelectedSend] = useState<Set<string>>(new Set());
+  const [sendClientOpen, setSendClientOpen] = useState(false);
   const [filterStage, setFilterStage] = useState("all");
   const [filterResponsible, setFilterResponsible] = useState("all");
 
@@ -247,6 +253,12 @@ export default function Tarefas() {
     const isVisibleValidationTask = (t: typeof tasks[number]) =>
       t.status !== "aguardando_validacao" || pendingValidationForMe(t) || isAdminRole;
 
+    if (awaitingSend) {
+      return tasks.filter(t => isAwaitingClientDelivery(t.status) && canSendTaskToClient(profile.role, profile.id, projects.find(p => p.id === t.project_id)?.responsible))
+        .filter(t => (filterProject === "all" || t.project_id === filterProject) && (filterStage === "all" || t.stage_name === filterStage) && (filterResponsible === "all" || t.responsible === filterResponsible) && (!search || t.name.toLowerCase().includes(search.toLowerCase())))
+        .sort((a, b) => (a.end_date || "").localeCompare(b.end_date || ""));
+    }
+
     // 1. Para projetista: mostrar todas as tarefas atribuídas, independente de datas.
     //    Para os demais papéis: manter regra de exigir start_date e end_date,
     //    sem esconder validações destinadas ao coordenador do projeto.
@@ -297,7 +309,7 @@ export default function Tarefas() {
       if (!aLate && bLate) return 1;
       return (a.end_date || "").localeCompare(b.end_date || "");
     });
-  }, [tasks, profile, projects, search, filterProject, filterStatus, filterStage, filterResponsible]);
+  }, [tasks, profile, projects, search, filterProject, filterStatus, filterStage, filterResponsible, awaitingSend]);
 
   // ─── Create task ─────────────────────────────────────────────────────────
 
@@ -388,6 +400,10 @@ export default function Tarefas() {
   const getProfile = (id: string) => profiles.find(p => p.id === id);
   const role = profile?.role || "";
   const canCreate = canManageTasks(role);
+  const canUseSendQueue = role === "admin_geral" || role === "admin" || projects.some(p => p.responsible === profile?.id);
+  const pendingSendCount = tasks.filter(t => isAwaitingClientDelivery(t.status) && canSendTaskToClient(profile?.role, profile?.id, getProject(t.project_id)?.responsible)).length;
+  const selectedSendIds = awaitingSend ? visibleTasks.filter(t => selectedSend.has(t.id)).map(t => t.id) : [];
+  const toggleSend = (id: string) => setSelectedSend(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   // Stats
   const stats = useMemo(() => ({
@@ -483,15 +499,26 @@ export default function Tarefas() {
 
           <select
             value={filterStatus}
+            disabled={awaitingSend}
             onChange={e => setFilterStatus(e.target.value as TaskStatus | "all")}
             className="h-10 rounded-md border bg-card px-3 text-sm"
           >
             <option value="all">Todos os status</option>
-            {(Object.keys(STATUS_LABELS) as TaskStatus[]).map(s => (
+            {(Object.keys(STATUS_LABELS) as TaskStatus[]).filter(s => s !== "concluida").map(s => (
               <option key={s} value={s}>{STATUS_LABELS[s]}</option>
             ))}
           </select>
         </div>
+
+        {canUseSendQueue && <div className="flex flex-wrap items-center gap-3 border-y py-3">
+          <Button variant={awaitingSend ? "outline" : "default"} size="sm" onClick={() => { setAwaitingSend(false); setSelectedSend(new Set()); }}>Todas</Button>
+          <Button variant={awaitingSend ? "default" : "outline"} size="sm" className="h-auto min-h-9 whitespace-normal text-left" onClick={() => { setAwaitingSend(true); setFilterStatus("all"); setSelectedSend(new Set()); }}>Aprovadas — aguardando envio ao cliente ({pendingSendCount})</Button>
+          {awaitingSend && <>
+            <div className="flex items-center gap-2"><Checkbox id="select-all-send" checked={visibleTasks.length > 0 && selectedSendIds.length === visibleTasks.length} onCheckedChange={value => setSelectedSend(value ? new Set(visibleTasks.map(t => t.id)) : new Set())} /><Label htmlFor="select-all-send">Selecionar todas ({visibleTasks.length})</Label></div>
+            <Button size="sm" disabled={!selectedSendIds.length} onClick={() => setSendClientOpen(true)}>Marcar como enviadas ({selectedSendIds.length})</Button>
+          </>}
+        </div>}
+        <TaskClientDeliveryDialog open={sendClientOpen} onOpenChange={setSendClientOpen} taskIds={selectedSendIds} onSent={async () => { setSelectedSend(new Set()); await fetchAll(); }} />
 
         {/* Task List */}
         {loading ? (
@@ -526,6 +553,7 @@ export default function Tarefas() {
                 >
                   <CardContent className="py-3 px-4">
                     <div className="flex items-center gap-4">
+                      {awaitingSend && <div onClick={e => e.stopPropagation()}><Checkbox aria-label={`Selecionar ${task.name}`} checked={selectedSend.has(task.id)} onCheckedChange={() => toggleSend(task.id)} /></div>}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <p className="text-sm font-medium truncate">{task.name}</p>

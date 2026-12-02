@@ -1,3 +1,6 @@
+import { TaskClientDeliveryDialog } from "@/components/TaskClientDeliveryDialog";
+import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDelivery";
+import { formatAuditDate } from "@/lib/audit";
 import { isTaskFinished } from "@/lib/taskStatus";
 import { validationBadge } from "@/lib/validationDue";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -45,6 +48,9 @@ type TaskStatus =
 interface Task {
   id: string;
   validation_due_date?: string | null;
+  sent_to_client_at?: string | null;
+  sent_to_client_by?: string | null;
+  sent_revision?: string | null;
   name: string;
   project_id: string;
   discipline: string;
@@ -152,6 +158,7 @@ export default function TarefaDetalhe() {
   const [editData, setEditData] = useState<Partial<Task>>({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sendClientOpen, setSendClientOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -237,6 +244,7 @@ export default function TarefaDetalhe() {
   const canPlay = (isTaskResponsible && ["nao_iniciada", "pausada", "reprovada", "em_andamento"].includes(task?.status || "")) || (canValidate && task?.status === "aguardando_validacao");
   const canSendValidation = isTaskResponsible && task?.status === "pausada";
   const canApproveReject = canValidate && task?.status === "aguardando_validacao";
+  const canSendClient = canSendTaskToClient(profile?.role, profile?.id, project?.responsible) && !!task && isAwaitingClientDelivery(task.status);
 
   // ─── Actions ───────────────────────────────────────────────────────────
 
@@ -579,7 +587,10 @@ export default function TarefaDetalhe() {
             </>
           )}
 
+          {canSendClient && <Button className="gap-2" onClick={() => setSendClientOpen(true)}><Send className="h-4 w-4" />Marcar como enviada ao cliente</Button>}
         </div>
+        <TaskClientDeliveryDialog open={sendClientOpen} onOpenChange={setSendClientOpen} taskIds={[task.id]} onSent={fetchTask} />
+        {task.sent_to_client_at && <p className="text-sm text-muted-foreground">Enviada ao cliente em {formatAuditDate(task.sent_to_client_at)} por {profiles.find(p => p.id === task.sent_to_client_by)?.name || "Usuário"}{task.sent_revision ? ` · ${task.sent_revision}` : ""}</p>}
 
         {/* Info cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,9 +1,5 @@
 import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { isTaskFinished } from "@/lib/taskStatus";
-import { isStageReady } from "@/lib/projectDeliveries";
-import { useProjectDeliveries } from "@/hooks/useProjectDeliveries";
-import { Button } from "@/components/ui/button";
-import { STAGE_NAMES } from "@/types";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -67,14 +63,9 @@ export default function Alertas() {
   const { profile } = useAuth();
   const { projects } = useProjects();
   const { tasks } = useTasks();
-  const { deliveries, loading: deliveriesLoading } = useProjectDeliveries();
   const { activeTimers } = useActiveTimers();
   const { profiles } = useActiveProfiles();
   const [typeFilter, setTypeFilter] = useState<string>("all");
-  const readyStages = useMemo(() => projects.filter(p => p.responsible === profile?.id).flatMap(p =>
-    STAGE_NAMES.filter(stage => isStageReady(tasks.filter(t => t.projectId === p.id && t.stageName === stage),
-      deliveries.some(d => d.project_id === p.id && d.stage_name === stage))).map(stage => ({ project: p, stage }))
-  ), [projects, tasks, deliveries, profile?.id]);
   const alerts = useMemo<AlertItem[]>(() => {
     const today = todayLocal();
     const isCoord = profile?.role === "coordenador";
@@ -174,14 +165,6 @@ export default function Alertas() {
             </SelectContent>
           </Select>
         </div>
-
-        {!deliveriesLoading && readyStages.length > 0 && <section className="space-y-3 border-y py-4">
-          <h2 className="text-base font-semibold">Etapas prontas para enviar ao cliente ({readyStages.length})</h2>
-          {readyStages.map(({ project, stage }) => <div key={`${project.id}-${stage}`} className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0"><p className="text-sm font-medium break-words">{project.name}</p><p className="text-xs text-muted-foreground">{stage}</p></div>
-            <Button variant="outline" size="sm" onClick={() => navigate(`/projetos/${project.id}?etapa=${encodeURIComponent(stage)}`)}>Registrar envio ao cliente</Button>
-          </div>)}
-        </section>}
 
         <div className="space-y-3">
           {filtered.length === 0 && (
