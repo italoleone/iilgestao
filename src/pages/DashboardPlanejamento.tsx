@@ -1,3 +1,4 @@
+import { isTaskFinished } from "@/lib/taskStatus";
 import { isValidationLate } from "@/lib/validationDue";
 import { useMemo, useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
@@ -103,7 +104,7 @@ export default function DashboardPlanejamento() {
   const weekStart = startOfWeek();
 
   // Status que NÃO contam como atrasado/pendente, independentemente da data
-  const CLOSED_STATUSES = ["concluida", "enviado_cliente", "aprovada", "cancelada"];
+
 
   // 1. Overdue tasks
   const overdueTasks = useMemo(() =>
@@ -111,7 +112,7 @@ export default function DashboardPlanejamento() {
       // Em validação o atraso é do coordenador: conta pelo prazo de validação, não pela entrega.
       if (t.status === "aguardando_validacao") return isValidationLate({ status: t.status, validation_due_date: t.validationDueDate });
       const d = daysFromNow(t.endDate);
-      return d !== null && d < 0 && !CLOSED_STATUSES.includes(t.status);
+      return d !== null && d < 0 && !isTaskFinished(t.status) && !["cancelada"].includes(t.status);
     }).sort((a, b) => (daysFromNow(a.endDate) ?? 0) - (daysFromNow(b.endDate) ?? 0)),
     [filteredTasks]
   );
@@ -120,7 +121,7 @@ export default function DashboardPlanejamento() {
   const dueTodayTasks = useMemo(() =>
     filteredTasks.filter(t => {
       const d = daysFromNow(t.endDate);
-      return d !== null && d === 0 && !CLOSED_STATUSES.includes(t.status);
+      return d !== null && d === 0 && !isTaskFinished(t.status) && !["cancelada"].includes(t.status);
     }),
     [filteredTasks]
   );
@@ -129,7 +130,7 @@ export default function DashboardPlanejamento() {
   const dueSoonTasks = useMemo(() =>
     filteredTasks.filter(t => {
       const d = daysFromNow(t.endDate);
-      return d !== null && d > 0 && d <= 15 && !["aprovada", "concluida"].includes(t.status);
+      return d !== null && d > 0 && d <= 15 && !isTaskFinished(t.status);
     }).sort((a, b) => (daysFromNow(a.endDate) ?? 0) - (daysFromNow(b.endDate) ?? 0)),
     [filteredTasks]
   );
@@ -138,7 +139,7 @@ export default function DashboardPlanejamento() {
   const startingSoonTasks = useMemo(() =>
     filteredTasks.filter(t => {
       const d = daysFromNow(t.startDate);
-      return d !== null && d >= 0 && d <= 7;
+      return d !== null && d >= 0 && d <= 7 && !isTaskFinished(t.status);
     }).sort((a, b) => (daysFromNow(a.startDate) ?? 0) - (daysFromNow(b.startDate) ?? 0)),
     [filteredTasks]
   );
@@ -162,7 +163,7 @@ export default function DashboardPlanejamento() {
   );
 
   const completedThisWeek = useMemo(() =>
-    filteredTasks.filter(t => ["aprovada", "concluida"].includes(t.status)),
+    filteredTasks.filter(t => isTaskFinished(t.status)),
     [filteredTasks]
   );
 
@@ -187,7 +188,7 @@ export default function DashboardPlanejamento() {
   const userWorkload = useMemo(() => {
     const map: Record<string, { name: string; count: number }> = {};
     filteredTasks
-      .filter(t => !["aprovada", "concluida"].includes(t.status))
+      .filter(t => !isTaskFinished(t.status))
       .forEach(t => {
         const name = profileMap[t.responsible] || "—";
         if (!map[t.responsible]) map[t.responsible] = { name, count: 0 };
@@ -209,7 +210,7 @@ export default function DashboardPlanejamento() {
 
   // 9. Approval rate
   const approvalStats = useMemo(() => {
-    const approved = filteredTasks.filter(t => t.status === "aprovada").length;
+    const approved = filteredTasks.filter(t => isTaskFinished(t.status)).length;
     const rejected = filteredTasks.filter(t => t.status === "reprovada").length;
     const total = approved + rejected;
     return {

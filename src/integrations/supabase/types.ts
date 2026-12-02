@@ -1180,6 +1180,61 @@ export type Database = {
           },
         ]
       }
+      project_deliveries: {
+        Row: {
+          created_at: string
+          id: string
+          notes: string | null
+          project_id: string
+          revision: string
+          sent_by: string
+          sent_date: string
+          sheets: string | null
+          stage_name: string
+          task_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          project_id: string
+          revision: string
+          sent_by?: string
+          sent_date?: string
+          sheets?: string | null
+          stage_name: string
+          task_ids?: string[]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          project_id?: string
+          revision?: string
+          sent_by?: string
+          sent_date?: string
+          sheets?: string | null
+          stage_name?: string
+          task_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_deliveries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_deliveries_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_financials: {
         Row: {
           created_at: string

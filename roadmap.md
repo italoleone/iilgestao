@@ -11,3 +11,9 @@
 - [x] Exibir justificativas de atraso no detalhe da tarefa.
 - [x] Criar a página Agentes e o acesso exclusivo do Diretor.
 - [x] Testar o fluxo no modo Teste com o Diretor e a apresentação no computador e celular; regras de visibilidade dos demais perfis cobertas por testes, sem migrações ou alterações de RLS.
+# Entregas por etapa
+- [x] Unificar tarefa finalizada e retirar ações antigas.
+- [x] Criar registro de envios com permissões e auditoria.
+- [x] Exibir envios, revisões, progresso calculado e etapas prontas.
+- [x] Testar regras e permissões em PostgreSQL isolado (DO + RAISE), agente e validação: 108 testes; conferir compilação e contagens (235 etapas, 173 projetos); atualizar versão sem publicar.
+- [ ] Conferir registro/edição/exclusão real no preview: sessão do Diretor bloqueada pelo 2FA; não contornar. Simulação de papéis no banco conectado bloqueada pelo papel sandbox_exec; teste da migração exata feito em PostgreSQL isolado, sem alterar dados reais.

@@ -1,3 +1,4 @@
+import { isTaskFinished } from "../_shared/taskStatus.ts";
 export const APPROVAL_STATUSES = ["aguardando_aprovacao", "aguardando_coordenador", "aguardando_planejamento"];
 export const OPEN_STATUSES = ["aguardando_resposta", "resposta_recebida", ...APPROVAL_STATUSES];
 export const OVERDUE_STATUSES = ["nao_iniciada", "em_andamento", "pausada", "reprovada"];
@@ -74,7 +75,7 @@ export function selectOldestPerPerson<T extends { responsible: string | null; en
   const selected: T[] = [];
   const seen = new Set(busy);
   for (const task of [...tasks].sort((a, b) => (a.end_date ?? "").localeCompare(b.end_date ?? "") || a.id.localeCompare(b.id))) {
-    if (!task.responsible || !task.end_date || task.end_date >= today || !OVERDUE_STATUSES.includes(task.status) || seen.has(task.responsible)) continue;
+    if (!task.responsible || !task.end_date || task.end_date >= today || isTaskFinished(task.status) || !OVERDUE_STATUSES.includes(task.status) || seen.has(task.responsible)) continue;
     selected.push(task);
     seen.add(task.responsible);
     if (selected.length === cap) break;

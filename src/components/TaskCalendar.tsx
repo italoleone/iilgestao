@@ -1,3 +1,4 @@
+import { isTaskFinished } from "@/lib/taskStatus";
 import { useMemo } from "react";
 import { type Task, type Project } from "@/types";
 import { parseLocalDate } from "@/lib/utils";
@@ -54,9 +55,9 @@ export function TaskCalendar({ tasks, projects = [], month, year, onMonthChange 
       });
 
       map[d] = Object.entries(projectGroups).map(([pid, ptasks]) => {
-        const hasOverdue = ptasks.some((t) => new Date(t.endDate) < new Date() && !["concluida", "enviado_cliente", "aprovada", "cancelada"].includes(t.status));
+        const hasOverdue = ptasks.some((t) => new Date(t.endDate) < new Date() && !isTaskFinished(t.status) && !["cancelada", "aguardando_validacao"].includes(t.status));
         const hasInProgress = ptasks.some((t) => t.status === "em_andamento");
-        const allCompleted = ptasks.every((t) => t.status === "concluida");
+        const allCompleted = ptasks.every((t) => isTaskFinished(t.status));
         return {
           projectId: pid,
           projectName: projectMap[pid] || "Projeto",

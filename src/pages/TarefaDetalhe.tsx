@@ -1,3 +1,4 @@
+import { isTaskFinished } from "@/lib/taskStatus";
 import { validationBadge } from "@/lib/validationDue";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -116,7 +117,7 @@ function isOverdue(task: Task): boolean {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   // Em validação o atraso é do coordenador (prazo de validação), não do projetista.
-  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada", "aguardando_validacao"].includes(task.status);
+  return end < today && !isTaskFinished(task.status) && !["cancelada", "aguardando_validacao"].includes(task.status);
 }
 
 function formatDuration(minutes: number): string {
@@ -236,8 +237,6 @@ export default function TarefaDetalhe() {
   const canPlay = (isTaskResponsible && ["nao_iniciada", "pausada", "reprovada", "em_andamento"].includes(task?.status || "")) || (canValidate && task?.status === "aguardando_validacao");
   const canSendValidation = isTaskResponsible && task?.status === "pausada";
   const canApproveReject = canValidate && task?.status === "aguardando_validacao";
-  const canMarkConcluida = isTaskResponsible && task?.status === "aprovada";
-  const canSendToClient = isTaskResponsible && task?.status === "concluida";
 
   // ─── Actions ───────────────────────────────────────────────────────────
 
@@ -317,27 +316,6 @@ export default function TarefaDetalhe() {
     setRejectOpen(false);
     setRejectReason("");
     toast.success("Tarefa reprovada. O projetista será notificado.");
-    navigate("/tarefas");
-  };
-
-  const handleMarkConcluida = async () => {
-    if (!task) return;
-    const { error } = await supabase.from("tasks")
-      .update({ status: "concluida" })
-      .eq("id", task.id);
-    if (error) { toast.error("Erro: " + error.message); return; }
-    setTask(prev => prev ? { ...prev, status: "concluida" } : prev);
-    toast.success("Tarefa marcada como concluída!");
-  };
-
-  const handleSendToClient = async () => {
-    if (!task) return;
-    const { error } = await supabase.from("tasks")
-      .update({ status: "enviado_cliente" })
-      .eq("id", task.id);
-    if (error) { toast.error("Erro: " + error.message); return; }
-    setTask(prev => prev ? { ...prev, status: "enviado_cliente" } : prev);
-    toast.success("Tarefa marcada como enviada ao cliente!");
     navigate("/tarefas");
   };
 
@@ -600,16 +578,7 @@ export default function TarefaDetalhe() {
               </Button>
             </>
           )}
-          {canMarkConcluida && (
-            <Button className="gap-2" onClick={handleMarkConcluida}>
-              <CheckCircle2 className="h-4 w-4" /> Marcar como Concluída
-            </Button>
-          )}
-          {canSendToClient && (
-            <Button className="gap-2 bg-purple-600 hover:bg-purple-700 text-white" onClick={handleSendToClient}>
-              <Send className="h-4 w-4" /> Enviar ao Cliente
-            </Button>
-          )}
+
         </div>
 
         {/* Info cards */}

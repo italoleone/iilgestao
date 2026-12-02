@@ -1,3 +1,4 @@
+import { isTaskFinished } from "@/lib/taskStatus";
 import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -114,7 +115,7 @@ function isOverdue(task: Task): boolean {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   // Em validação o atraso é do coordenador (prazo de validação), não do projetista.
-  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada", "aguardando_validacao"].includes(task.status);
+  return end < today && !isTaskFinished(task.status) && !["cancelada", "aguardando_validacao"].includes(task.status);
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────

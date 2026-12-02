@@ -1,3 +1,4 @@
+import { TASK_FINISHED_STATUSES, isTaskFinished } from "@/lib/taskStatus";
 import { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,7 +84,7 @@ const DISCIPLINE_LABELS: Record<string, string> = {
   eletrica: "Elétrica",
 };
 
-const STATUS_FINAL = ["aguardando_validacao", "aprovada", "concluida", "enviado_cliente"];
+const STATUS_FINAL = ["aguardando_validacao", ...TASK_FINISHED_STATUSES];
 const STATUS_PENDING = ["nao_iniciada", "em_andamento", "pausada", "reprovada"];
 
 function fmtDateBR(d?: string | null): string {
@@ -244,7 +245,7 @@ export default function Bonificacao() {
         (!periodEnd || t.ref_date <= periodEnd)
       );
 
-      const doneTasks = myTasks.filter((t) => STATUS_FINAL.includes(t.status));
+      const doneTasks = myTasks.filter((t) => t.status === "aguardando_validacao" || isTaskFinished(t.status));
       const pendingTasks = myTasks.filter((t) => t.isPending);
 
       const realDays = roundDec(

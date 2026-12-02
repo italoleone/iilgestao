@@ -1,5 +1,7 @@
+import { stageStatus } from "@/lib/projectDeliveries";
+import { useProjectDeliveries } from "@/hooks/useProjectDeliveries";
 import { PROFILE_COLUMNS } from "@/lib/mfa";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { supabase } from "@/integrations/supabase/client";
 import type { Discipline, ProjectStatus, TaskStatus, Project, Task, Stage } from "@/types";
@@ -112,6 +114,8 @@ function mapTask(row: DbTask): Task {
 
 // --- Hooks ---
 export function useProjects() {
+  const { tasks, loading: tasksLoading } = useTasks();
+  const { deliveries, loading: deliveriesLoading } = useProjectDeliveries();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -180,7 +184,14 @@ export function useProjects() {
     };
   }, [fetchProjects]);
 
-  return { projects, loading, refetch: fetchProjects, setProjects };
+  const calculatedProjects = useMemo(() => projects.map(project => ({
+    ...project,
+    stages: project.stages.map(stage => ({ ...stage, status: stageStatus(
+      tasks.filter(t => t.projectId === project.id && t.stageName === stage.name),
+      deliveries.some(d => d.project_id === project.id && d.stage_name === stage.name),
+    ) })),
+  })), [projects, tasks, deliveries]);
+  return { projects: calculatedProjects, loading: loading || tasksLoading || deliveriesLoading, refetch: fetchProjects, setProjects };
 }
 
 export function useTasks() {

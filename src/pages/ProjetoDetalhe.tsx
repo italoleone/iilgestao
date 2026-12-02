@@ -1,4 +1,7 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { isTaskFinished } from "@/lib/taskStatus";
+import { useProjectDeliveries } from "@/hooks/useProjectDeliveries";
+import { ProjectStageDelivery, StageDeliveryBadge } from "@/components/ProjectStageDelivery";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { formatDateBR, parseLocalDate, formatBRL, parseBRL, cn } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "@/components/AppLayout";
@@ -69,6 +72,8 @@ const taskStatusColors: Record<TaskStatus, string> = {
 
 export default function ProjetoDetalhe() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const { deliveries } = useProjectDeliveries();
   const navigate = useNavigate();
   const { profiles } = useActiveProfiles();
   const { tasks: allTasks } = useTasks();
@@ -370,7 +375,7 @@ export default function ProjetoDetalhe() {
           <Card className="shadow-sm"><CardContent className="pt-4"><p className="text-xs text-muted-foreground mb-1">Disciplina</p><p className="font-medium">{DISCIPLINE_SHORT[project.discipline]}</p></CardContent></Card>
           <Card className="shadow-sm"><CardContent className="pt-4"><p className="text-xs text-muted-foreground mb-1">Coordenador</p><p className="font-medium">{responsible?.name || "—"}</p></CardContent></Card>
           <Card className="shadow-sm"><CardContent className="pt-4"><p className="text-xs text-muted-foreground mb-1">Prazo</p><p className="font-medium tabular-nums">{formatDateBR(project.deadline)}</p></CardContent></Card>
-          <Card className="shadow-sm"><CardContent className="pt-4"><p className="text-xs text-muted-foreground mb-1">Tarefas</p><p className="font-medium tabular-nums">{projectTasks.filter(t => t.status === "concluida").length}/{projectTasks.length}</p></CardContent></Card>
+          <Card className="shadow-sm"><CardContent className="pt-4"><p className="text-xs text-muted-foreground mb-1">Tarefas</p><p className="font-medium tabular-nums">{projectTasks.filter(t => isTaskFinished(t.status)).length}/{projectTasks.length}</p></CardContent></Card>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -417,25 +422,27 @@ export default function ProjetoDetalhe() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><ListChecks className="h-4 w-4" /> Tarefas do Projeto ({projectTasks.length})</CardTitle></CardHeader>
           <CardContent>
             {projectTasks.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma tarefa cadastrada.</p> : (
-              <Accordion type="multiple" className="w-full">
+              <Accordion type="multiple" defaultValue={searchParams.get("etapa") ? [searchParams.get("etapa") ?? ""] : []} className="w-full">
                 {STAGE_NAMES.map((stageName) => {
                   const stageTasks = projectTasks.filter(t => t.stageName === stageName);
                   if (stageTasks.length === 0) return null;
-                  const completedCount = stageTasks.filter(t => ["concluida", "aprovada"].includes(t.status)).length;
+                  const completedCount = stageTasks.filter(t => isTaskFinished(t.status)).length;
                   return (
                     <AccordionItem key={stageName} value={stageName}>
                       <AccordionTrigger className="hover:no-underline px-1">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3 text-left">
                           <span className="font-medium text-sm">{stageName}</span>
                           <Badge variant="secondary" className="text-xs">{completedCount}/{stageTasks.length}</Badge>
+                          <StageDeliveryBadge tasks={stageTasks} deliveries={deliveries.filter(d => d.project_id === project.id && d.stage_name === stageName)} />
                         </div>
                       </AccordionTrigger>
                       <AccordionContent>
+                        <ProjectStageDelivery projectId={project.id} coordinatorId={project.responsible} stageName={stageName} tasks={stageTasks} names={new Map(profiles.map(p => [p.id, p.name]))} />
                         <div className="space-y-2 pt-1">
                           {stageTasks.map(task => {
                             const taskResp = getProfileById(profiles, task.responsible);
                             const hp = task.estimatedHours > 0 ? Math.round((task.hoursWorked / task.estimatedHours) * 100) : 0;
-                            const isOverdue = parseLocalDate(task.endDate) < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) && !["concluida", "enviado_cliente", "aprovada", "cancelada"].includes(task.status);
+                            const isOverdue = parseLocalDate(task.endDate) < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) && !isTaskFinished(task.status) && !["cancelada", "aguardando_validacao"].includes(task.status);
                             return (
                               <div key={task.id} className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/30 transition-colors cursor-pointer ${isOverdue ? "border-destructive/40" : ""}`} onClick={() => navigate(`/tarefas/${task.id}`)}>
                                 <div className="flex-1 min-w-0">
