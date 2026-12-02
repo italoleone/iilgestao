@@ -10,3 +10,5 @@
 - Project receipts live in `project_receipts` (admin_geral/admin only); "vencido" is computed (em_aberto + due_date before today in São Paulo) in `src/lib/receipts.ts` and the `project_receipt_totals` view, never stored.
 - Agent messages tied to a collection (followup_id) are shown as sent by the configured planning approver; its id is read through the security-definer `agent_planning_approver()` because agent_settings is Director-only.
 - The "Painel de cobranças" is read-only over agent data; planning decisions there reuse agent-cobranca `decide` with the pending planning-stage approval message, never a separate path.
+- Validation deadline (`tasks.validation_due_date`, 1 business day) is set only by the `trg_tasks_validation_due` trigger, named to run after `trg_tasks_guard`; late validation counts against the coordinator, never the projetista.
+- Late-validation collections live in `agent_validation_followups` (one row per recipient per day); they only send chat messages when `agent_settings.validation_followups_enabled` is on and the agent is active, otherwise they are panel previews.

@@ -198,7 +198,7 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
               className="gap-1.5"
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-              {attachment ? "Substituir PDF" : "Enviar PDF para Revisão"}
+              {attachment ? "Substituir PDF" : "Anexar PDF (opcional)"}
             </Button>
             {attachment && (
               <span className="text-xs text-muted-foreground">
@@ -255,7 +255,7 @@ export function TaskReviewFile({ taskId, isResponsible, isCoordinator }: Props) 
           </div>
         ) : (
           <p className="text-sm text-muted-foreground text-center py-6">
-            {isResponsible ? "Nenhum PDF enviado ainda." : "Aguardando envio do arquivo pelo projetista."}
+            Nenhum PDF anexado (opcional).
           </p>
         )}
 

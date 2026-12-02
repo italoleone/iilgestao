@@ -1,3 +1,4 @@
+import { Switch } from "@/components/ui/switch";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ export default function Agentes() {
       if (current.error) throw current.error;
       if (new Date(current.data.updated_at).getTime() > Date.now()) throw new Error("Aguarde a execução atual do assistente antes de salvar.");
       const { data, error } = await supabase.from("agent_settings").update({ mode: draft.mode, test_recipient_id: draft.test_recipient_id,
-        planning_approver_id: draft.planning_approver_id, run_weekdays: draft.run_weekdays, run_hour: draft.run_hour, max_reminders: draft.max_reminders,
+        planning_approver_id: draft.planning_approver_id, run_weekdays: draft.run_weekdays, run_hour: draft.run_hour, max_reminders: draft.max_reminders, validation_followups_enabled: draft.validation_followups_enabled === true,
         updated_at: new Date().toISOString(),
       }).eq("id", 1).eq("updated_at", current.data.updated_at).select("id");
       if (error) throw error;
@@ -94,7 +95,7 @@ export default function Agentes() {
       <Button onClick={() => void run()} disabled={running || saving || dirty || !settings.data || settings.data.mode === "desligado"}>{running ? <Loader2 className="animate-spin" /> : <Play />}{running ? "Executando…" : "Rodar agora"}</Button>
     </header>
     <div className="grid grid-cols-2 gap-4 border-y py-4 lg:grid-cols-4">{counters.map(c => <div key={c.label}><p className="text-sm text-muted-foreground">{c.label}</p><p className="mt-1 text-3xl font-semibold tabular-nums">{c.count}</p></div>)}</div>
-    {summary && <div className="border-l-4 border-accent bg-muted px-4 py-3" role="status"><h2 className="text-sm font-semibold">Resumo da execução</h2>{summary.skipped ? <p className="mt-1 text-sm">{summary.skipped === "desligado" ? "Assistente desligado." : "Nenhuma ação necessária neste horário."}</p> : <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">{[["cobrancas_criadas", "Cobranças criadas"], ["lembretes", "Lembretes"], ["respostas_processadas", "Respostas processadas"], ["avisos", "Avisos"], ["erros", "Erros"]].map(([key, label]) => <span key={key}>{label}: <strong>{summary[key] ?? 0}</strong></span>)}</div>}</div>}
+    {summary && <div className="border-l-4 border-accent bg-muted px-4 py-3" role="status"><h2 className="text-sm font-semibold">Resumo da execução</h2>{summary.skipped ? <p className="mt-1 text-sm">{summary.skipped === "desligado" ? "Assistente desligado." : "Nenhuma ação necessária neste horário."}</p> : <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">{[["cobrancas_criadas", "Cobranças criadas"], ["lembretes", "Lembretes"], ["respostas_processadas", "Respostas processadas"], ["avisos", "Avisos"], ["validacoes_atrasadas", "Validações atrasadas"], ["coordenadores_cobrados_validacao", "Coordenadores (validação)"], ["erros", "Erros"]].map(([key, label]) => <span key={key}>{label}: <strong>{summary[key] ?? 0}</strong></span>)}</div>}</div>}
     <Card><CardHeader><CardTitle className="text-base">Configuração</CardTitle></CardHeader><CardContent>
       {settings.error ? <p className="text-sm text-destructive">Não foi possível carregar a configuração.</p> : !draft ? <p className="text-sm text-muted-foreground">Carregando configuração…</p> : <div className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">
@@ -104,6 +105,7 @@ export default function Agentes() {
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-2"><Label htmlFor="agent-planner">Responsável pelo planejamento (aprovação final)</Label><Select value={draft.planning_approver_id ?? "nenhum"} onValueChange={v => change({ planning_approver_id: v === "nenhum" ? null : v })}><SelectTrigger id="agent-planner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nenhum">Selecionar usuário</SelectItem>{people.data?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-2"><Label htmlFor="agent-hour">Hora (São Paulo)</Label><Input id="agent-hour" type="number" min={0} max={23} step={1} value={Number.isNaN(draft.run_hour) ? "" : draft.run_hour} onChange={e => change({ run_hour: e.target.valueAsNumber })} /></div>
+          <div className="flex items-center gap-2 sm:col-span-2"><Switch id="agent-validacao" checked={draft.validation_followups_enabled === true} onCheckedChange={v => change({ validation_followups_enabled: v })} /><Label htmlFor="agent-validacao">Cobrar coordenadores por validações atrasadas (desligado: só prévia no Painel de cobranças)</Label></div>
           <div className="space-y-2"><Label htmlFor="agent-reminders">Número máximo de lembretes</Label><Input id="agent-reminders" type="number" min={0} step={1} value={Number.isNaN(draft.max_reminders) ? "" : draft.max_reminders} onChange={e => change({ max_reminders: e.target.valueAsNumber })} /></div>
         </div>
         <fieldset><legend className="mb-3 text-sm font-medium">Dias da semana</legend><div className="flex flex-wrap gap-x-6 gap-y-3">{DAYS.map(d => <label key={d.n} className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={draft.run_weekdays.includes(d.n)} onCheckedChange={checked => change({ run_weekdays: checked === true ? [...draft.run_weekdays, d.n] : draft.run_weekdays.filter(n => n !== d.n) })} />{d.label}</label>)}</div></fieldset>

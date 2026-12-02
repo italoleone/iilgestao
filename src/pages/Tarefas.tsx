@@ -1,3 +1,4 @@
+import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -44,6 +45,7 @@ export interface Task {
   hours_worked: number;
   status: TaskStatus;
   rejection_reason: string | null;
+  validation_due_date?: string | null;
   created_at: string;
 }
 
@@ -111,7 +113,8 @@ function isOverdue(task: Task): boolean {
   if (!end) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada"].includes(task.status);
+  // Em validação o atraso é do coordenador (prazo de validação), não do projetista.
+  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada", "aguardando_validacao"].includes(task.status);
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -390,8 +393,9 @@ export default function Tarefas() {
     emAndamento: visibleTasks.filter(t => t.status === "em_andamento").length,
     naoIniciadas: visibleTasks.filter(t => t.status === "nao_iniciada").length,
     aguardando: visibleTasks.filter(t => t.status === "aguardando_validacao").length,
-    atrasadas: visibleTasks.filter(t => isOverdue(t)).length,
-  }), [visibleTasks]);
+    // Coordenador/admin: inclui validações atrasadas dos projetos visíveis (projetista não).
+    atrasadas: visibleTasks.filter(t => isOverdue(t) || (role !== "projetista" && isValidationLate(t))).length,
+  }), [visibleTasks, role]);
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
@@ -527,6 +531,9 @@ export default function Tarefas() {
                           {overdue && (
                             <Badge variant="destructive" className="text-xs shrink-0">Atrasada</Badge>
                           )}
+                          {(() => { const v = validationBadge(task); return v && (
+                            <Badge variant={v.late ? "destructive" : "outline"} className="text-xs shrink-0">{v.label}</Badge>
+                          ); })()}
                         </div>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                           <span className="flex items-center gap-1">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, ExternalLink, Loader2 } from "lucide-react";
@@ -157,6 +157,8 @@ export default function PainelCobrancas() {
         </TableRow>)}
     </TableBody></Table></div>
 
+    <ValidationFollowups enabled={allowed} days={days} showTests={showTests} onProject={id => navigate(`/projetos/${id}`)} />
+
     <Sheet open={!!selected} onOpenChange={o => { if (!o) set("cobranca", null); }}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
         <SheetHeader className="pr-6"><SheetTitle>Cobrança</SheetTitle>
@@ -181,4 +183,56 @@ export default function PainelCobrancas() {
       </SheetContent>
     </Sheet>
   </div></AppLayout>;
+}
+
+type ValidationItem = { task_id: string; task_name: string; project_id: string; project_name: string; projetista: string; sent_at: string | null; due: string; late_days: number; coordinator_id: string | null };
+type ValidationRow = { id: string; recipient_id: string; missing_coordinator: boolean; is_test: boolean; run_date: string; tasks: ValidationItem[]; body: string; sent: boolean; created_at: string; destinatario: { name: string } | null };
+
+/** Cobranças de validação atrasada (coordenador): tipo separado das cobranças de prazo. */
+function ValidationFollowups({ enabled, days, showTests, onProject }: { enabled: boolean; days: number | null; showTests: boolean; onProject: (id: string) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const rows = useQuery({
+    queryKey: ["painel-validacoes", days, showTests], enabled, refetchInterval: 60000, refetchOnWindowFocus: true,
+    queryFn: () => fetchAllRows<ValidationRow>(() => {
+      let q = supabase.from("agent_validation_followups").select("*,destinatario:profiles!agent_validation_followups_recipient_id_fkey(name)").order("run_date", { ascending: false });
+      if (!showTests) q = q.eq("is_test", false);
+      if (days !== null) q = q.gte("run_date", shiftDate(todaySP(), -days));
+      return q as never;
+    }),
+  });
+  const ids = [...new Set((rows.data ?? []).flatMap(r => r.tasks.map(t => t.task_id)))];
+  const pending = useQuery({
+    queryKey: ["painel-validacoes-pendentes", ids.join(",")], enabled: enabled && ids.length > 0, refetchInterval: 60000,
+    queryFn: async () => {
+      const still = new Set<string>();
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.from("tasks").select("id").eq("status", "aguardando_validacao").in("id", ids.slice(i, i + 100));
+        if (error) throw error; (data ?? []).forEach(r => still.add(r.id));
+      }
+      return still;
+    },
+  });
+  const list = rows.data ?? [];
+  return <section className="space-y-2">
+    <h2 className="text-lg font-semibold">Validação atrasada</h2>
+    <p className="text-sm text-muted-foreground">Cobranças aos coordenadores por tarefas aguardando validação além do prazo de 1 dia útil. Somem quando a tarefa é aprovada ou reprovada.</p>
+    <div className="overflow-x-auto rounded-lg border bg-card"><Table><TableHeader><TableRow>{["Data", "Destinatário", "Tarefas", "Pendentes agora", "Envio"].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>
+      {rows.error ? <TableRow><TableCell colSpan={5} className="text-destructive">Não foi possível carregar as cobranças de validação.</TableCell></TableRow>
+        : rows.isPending ? <TableRow><TableCell colSpan={5} className="text-muted-foreground">Carregando…</TableCell></TableRow>
+        : !list.length ? <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">Nenhuma cobrança de validação.</TableCell></TableRow>
+        : list.map(r => {
+          const still = r.tasks.filter(t => pending.data?.has(t.task_id)).length;
+          return <Fragment key={r.id}>
+            <TableRow className="cursor-pointer" onClick={() => setOpen(open === r.id ? null : r.id)}>
+              <TableCell className="whitespace-nowrap">{dateBR(r.run_date)}</TableCell>
+              <TableCell>{r.destinatario?.name ?? "—"}{r.missing_coordinator && <Badge variant="outline" className="ml-1 text-[10px]">projeto sem coordenador</Badge>}{r.is_test && <Badge variant="outline" className="ml-1 text-[10px]">teste</Badge>}</TableCell>
+              <TableCell className="tabular-nums">{r.tasks.length}</TableCell>
+              <TableCell className="tabular-nums">{pending.isPending ? "…" : still}</TableCell>
+              <TableCell>{r.sent ? <Badge variant="outline">Enviada</Badge> : <Badge variant="outline" className="bg-muted">Prévia (teste)</Badge>}</TableCell>
+            </TableRow>
+            {open === r.id && <TableRow><TableCell colSpan={5} className="bg-muted/40"><MessageBody body={r.body} onProject={onProject} /></TableCell></TableRow>}
+          </Fragment>;
+        })}
+    </TableBody></Table></div>
+  </section>;
 }

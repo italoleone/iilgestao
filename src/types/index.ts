@@ -44,6 +44,8 @@ export interface Task {
   estimatedHours: number;
   hoursWorked: number;
   status: TaskStatus;
+  /** Prazo de validação do coordenador (preenchido pelo banco). */
+  validationDueDate?: string | null;
   attachments: TaskAttachment[];
 }
 

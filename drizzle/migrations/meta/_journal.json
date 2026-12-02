@@ -57,6 +57,20 @@
       "when": 1796058695264,
       "tag": "0007_painel_cobrancas_leitura",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796210488407,
+      "tag": "0008_prazo_validacao_tarefas",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796210669609,
+      "tag": "0009_flag_cobranca_validacao",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { validationBadge } from "@/lib/validationDue";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -42,6 +43,7 @@ type TaskStatus =
 
 interface Task {
   id: string;
+  validation_due_date?: string | null;
   name: string;
   project_id: string;
   discipline: string;
@@ -113,7 +115,8 @@ function isOverdue(task: Task): boolean {
   if (!end) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada"].includes(task.status);
+  // Em validação o atraso é do coordenador (prazo de validação), não do projetista.
+  return end < today && !["concluida", "enviado_cliente", "aprovada", "cancelada", "aguardando_validacao"].includes(task.status);
 }
 
 function formatDuration(minutes: number): string {
@@ -490,6 +493,7 @@ export default function TarefaDetalhe() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {overdue && <Badge variant="destructive">Atrasada</Badge>}
+              {(() => { const v = validationBadge(task); return v && <Badge variant={v.late ? "destructive" : "outline"}>{v.label}</Badge>; })()}
               <Badge className={`border ${STATUS_COLORS[task.status]}`}>
                 {STATUS_LABELS[task.status]}
               </Badge>

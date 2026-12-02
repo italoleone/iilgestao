@@ -3,7 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { requireActiveUser } from "../_shared/auth.ts";
 import { mentionToken, mentionsToPlain } from "../_shared/mentions.ts";
-import { OPEN_STATUSES, OVERDUE_STATUSES, REASON_CATEGORIES, WEEKDAYS, localClock, isDate, formatDate, daysBetween, businessDays, nextRunDay, shouldRun, shouldSimulate, mayDecide, selectOldestPerPerson, APPROVAL_STATUSES, STAGE_STATUS, stageOf, firstStage, planDecision, needsApprovalReminder, busyProjetistas, type Stage } from "./rules.ts";
+import { OPEN_STATUSES, OVERDUE_STATUSES, REASON_CATEGORIES, WEEKDAYS, localClock, isDate, formatDate, daysBetween, businessDays, nextRunDay, shouldRun, shouldSimulate, mayDecide, selectOldestPerPerson, APPROVAL_STATUSES, STAGE_STATUS, stageOf, firstStage, planDecision, needsApprovalReminder, busyProjetistas, type Stage, isValidationLate, validationLateDays, groupValidations } from "./rules.ts";
 
 const RequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run"), token: z.string().min(1).max(2048).optional(), force: z.boolean().optional() }).strict(),
@@ -26,13 +26,13 @@ const interpretationTool = {
   },
 };
 
-type Settings = { id: number; mode: string; test_recipient_id: string | null; auto_limit_business_days: number; run_weekdays: number[]; run_hour: number; max_reminders: number; updated_at: string; last_run_date?: string | null; planning_approver_id?: string | null };
+type Settings = { id: number; mode: string; test_recipient_id: string | null; auto_limit_business_days: number; run_weekdays: number[]; run_hour: number; max_reminders: number; updated_at: string; last_run_date?: string | null; planning_approver_id?: string | null; validation_followups_enabled?: boolean };
 type Followup = { id: string; task_id: string; projetista_id: string; coordenador_id: string | null; is_test: boolean; status: string; old_end_date: string | null; asked_at: string; last_reminder_at: string | null; reminders: number; reply_text: string | null; proposed_end_date: string | null; reason_summary: string | null; decision: string | null; decided_by: string | null; replied_at?: string | null; coordinator_decision?: string | null; coordinator_decided_by?: string | null; coordinator_decided_at?: string | null; planning_decision?: string | null; planning_decided_by?: string | null; approval_reminders?: number; approval_last_reminder_at?: string | null };
 type Message = { id: string; user_id: string; body: string; followup_id: string | null; task_id: string | null; created_at: string; actions: { id: string; label: string }[] | null; action_taken: string | null };
 type Task = { id: string; name: string; project_id: string; responsible: string | null; end_date: string | null; status: string };
 type Profile = { id: string; name: string; status: string };
 type Project = { id: string; name: string; responsible: string };
-type Summary = { cobrancas_criadas: number; lembretes: number; respostas_processadas: number; avisos: number; erros: number };
+type Summary = { cobrancas_criadas: number; lembretes: number; respostas_processadas: number; avisos: number; erros: number; validacoes_atrasadas?: number; coordenadores_cobrados_validacao?: number };
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 class AiError extends HttpError { constructor(status: number, message: string, public refusal = false) { super(status, message); } }
 const json = (data: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, ...extra, "Content-Type": "application/json" } });
@@ -277,7 +277,51 @@ class Agent {
         await updateOne(this.db, "agent_followups", f.id, { status: "cancelado" }); throw error;
       }
     });
+    await this.isolate(() => this.runValidations());
     return this.summary;
+  }
+  /** Late validations: one grouped message per coordinator (planning when the project has none). Never touches tasks. */
+  async runValidations() {
+    type VTask = { id: string; name: string; project_id: string; responsible: string | null; validation_due_date: string | null; status_changed_at: string | null };
+    const today = this.clock.today;
+    const late = (await allRows<VTask>(() => this.db.from("tasks").select("id,name,project_id,responsible,validation_due_date,status_changed_at").eq("status", "aguardando_validacao").lt("validation_due_date", today).order("validation_due_date").order("id")))
+      .filter(t => isValidationLate(t.validation_due_date, today));
+    this.summary.validacoes_atrasadas = late.length;
+    this.summary.coordenadores_cobrados_validacao = 0;
+    if (!late.length) return;
+    const projects = new Map<string, Project>();
+    const ids = [...new Set(late.map(t => t.project_id))];
+    for (let i = 0; i < ids.length; i += 100) for (const p of checked<Project[]>(await this.db.from("projects").select("id,name,responsible").in("id", ids.slice(i, i + 100))) ?? []) projects.set(p.id, p);
+    const planner = this.settings.planning_approver_id ?? null;
+    const items = [];
+    for (const t of late) {
+      const project = projects.get(t.project_id);
+      const coord = project?.responsible ? await this.profile(project.responsible) : null;
+      const person = await this.profile(t.responsible);
+      items.push({ task_id: t.id, task_name: t.name, project_id: t.project_id, project_name: project?.name ?? "—",
+        coordinator_id: coord?.status === "active" ? coord.id : null, projetista: person?.name ?? "—",
+        sent_at: t.status_changed_at ? localClock(new Date(t.status_changed_at)).today : null, due: t.validation_due_date!, late_days: validationLateDays(t.validation_due_date!, today) });
+    }
+    const plannerName = (await this.profile(planner))?.name ?? "Planejamento";
+    // Preview only (no message) in test mode or until the Director enables validation collections.
+    const test = this.settings.mode === "teste" || this.settings.validation_followups_enabled !== true;
+    for (const g of groupValidations(items, planner)) await this.isolate(async () => {
+      const who = await this.profile(g.recipient_id);
+      const lines = g.items.map(i => `• **${i.task_name}** — projeto ${mentionToken("p", i.project_id, i.project_name)}${i.coordinator_id ? "" : " (projeto sem coordenador)"}\n  Projetista: ${i.projetista} · enviada para validação em ${formatDate(i.sent_at)} · prazo ${formatDate(i.due)} · ${i.late_days} ${i.late_days === 1 ? "dia útil" : "dias úteis"} de atraso`);
+      const body = `Olá, ${who?.name.split(" ")[0] ?? "colega"}! Aqui é o Planejamento da Leone (mensagem automática em nome de ${plannerName}).\n`
+        + (g.missing_coordinator ? "Há projetos sem coordenador cadastrado; por isso estas validações vieram para você.\n" : "")
+        + `${g.items.length === 1 ? "Esta tarefa está" : "Estas tarefas estão"} aguardando sua validação e o prazo de 1 dia útil já passou:\n${lines.join("\n")}\n\nPor favor, abra a tarefa e aprove ou reprove (com o motivo).`;
+      let messageId: string | null = null;
+      if (!test) {
+        if (who?.status !== "active") { this.summary.erros++; return; }
+        messageId = await deterministicId(`validacao:${g.recipient_id}:${today}`);
+        checked(await this.db.from("chat_messages").upsert({ id: messageId, user_id: g.recipient_id, sender: "agente", body, kind: "aviso_coordenador", task_id: g.items.length === 1 ? g.items[0].task_id : null }, { onConflict: "id", ignoreDuplicates: true }));
+        this.summary.avisos++;
+      }
+      checked(await this.db.from("agent_validation_followups").upsert({ recipient_id: g.recipient_id, coordinator_id: g.coordinator_id, missing_coordinator: g.missing_coordinator, is_test: test, run_date: today,
+        tasks: g.items, body, sent: !test, message_id: messageId }, { onConflict: "recipient_id,run_date,is_test" }));
+      this.summary.coordenadores_cobrados_validacao!++;
+    });
   }
   async isolate(work: () => Promise<void>) {
     try { await work(); } catch (error) {

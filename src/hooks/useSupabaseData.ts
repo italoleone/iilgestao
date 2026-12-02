@@ -33,6 +33,7 @@ interface DbTask {
   estimated_hours: number;
   hours_worked: number;
   status: string;
+  validation_due_date?: string | null;
   created_at: string;
 }
 
@@ -103,6 +104,7 @@ function mapTask(row: DbTask): Task {
     estimatedHours: Number(row.estimated_hours),
     hoursWorked: Number(row.hours_worked),
     status: row.status as TaskStatus,
+    validationDueDate: row.validation_due_date ?? null,
     attachments: [],
   };
 }

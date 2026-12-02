@@ -85,3 +85,28 @@ export function busyProjetistas(open: { projetista_id: string; is_test: boolean 
   const test = mode === "teste";
   return new Set(open.filter(f => f.is_test === test).map(f => f.projetista_id));
 }
+
+// ─── Validação atrasada (cobrança do coordenador) ─────────────────────────────
+/** Next weekday after the day the task entered validation; Sat/Sun count from Monday. */
+export function nextBusinessDay(day: string) {
+  const d = dateNumber(day); const wd = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + (wd === 5 || wd === 6 ? 3 : wd === 0 ? 2 : 1));
+  return d.toISOString().slice(0, 10);
+}
+/** Late only after the due day: on the due day itself it is not late. */
+export function isValidationLate(due: string | null, today: string) { return !!due && due < today; }
+/** Weekdays after the due date up to today. */
+export function validationLateDays(due: string, today: string) { return businessDays(due, today); }
+export type ValidationItem = { task_id: string; coordinator_id: string | null };
+/** One message per recipient: the project coordinator, or the planning approver for projects without one. */
+export function groupValidations<T extends ValidationItem>(items: T[], plannerId: string | null) {
+  const groups = new Map<string, { recipient_id: string; coordinator_id: string | null; missing_coordinator: boolean; items: T[] }>();
+  for (const item of items) {
+    const recipient = item.coordinator_id ?? plannerId;
+    if (!recipient) continue;
+    const g = groups.get(recipient) ?? { recipient_id: recipient, coordinator_id: null, missing_coordinator: false, items: [] };
+    if (item.coordinator_id) g.coordinator_id = item.coordinator_id; else g.missing_coordinator = true;
+    g.items.push(item); groups.set(recipient, g);
+  }
+  return [...groups.values()];
+}

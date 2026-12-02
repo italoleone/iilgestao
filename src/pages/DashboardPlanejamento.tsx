@@ -1,3 +1,4 @@
+import { isValidationLate } from "@/lib/validationDue";
 import { useMemo, useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -107,6 +108,8 @@ export default function DashboardPlanejamento() {
   // 1. Overdue tasks
   const overdueTasks = useMemo(() =>
     filteredTasks.filter(t => {
+      // Em validação o atraso é do coordenador: conta pelo prazo de validação, não pela entrega.
+      if (t.status === "aguardando_validacao") return isValidationLate({ status: t.status, validation_due_date: t.validationDueDate });
       const d = daysFromNow(t.endDate);
       return d !== null && d < 0 && !CLOSED_STATUSES.includes(t.status);
     }).sort((a, b) => (daysFromNow(a.endDate) ?? 0) - (daysFromNow(b.endDate) ?? 0)),

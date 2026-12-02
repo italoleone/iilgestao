@@ -1,0 +1,1 @@
+ALTER TABLE public.agent_settings ADD COLUMN IF NOT EXISTS validation_followups_enabled boolean NOT NULL DEFAULT false;
