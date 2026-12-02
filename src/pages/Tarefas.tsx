@@ -3,6 +3,7 @@ import { TaskClientDeliveryDialog } from "@/components/TaskClientDeliveryDialog"
 import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDelivery";
 import { isTaskFinished } from "@/lib/taskStatus";
 import { canExecuteOwnTask, isCoordinatorTaskVisible } from "@/lib/taskExecution";
+import { useListFilters } from "@/hooks/useListFilters";
 import { isValidationLate, validationBadge } from "@/lib/validationDue";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -140,14 +141,17 @@ export default function Tarefas() {
   const [elapsed, setElapsed] = useState(0);
 
   // Filters
-  const [search, setSearch] = useState("");
-  const [filterProject, setFilterProject] = useState("all");
-  const [filterStatus, setFilterStatus] = useState<TaskStatus | "all">("all");
-  const [awaitingSend, setAwaitingSend] = useState(false);
+  const { filters, setFilters, listState } = useListFilters({ busca: "", projeto: "all", status: "all" as TaskStatus | "all", etapa: "all", usuario: "all", aba: "todas" }, !loading);
+  const { busca: search, projeto: filterProject, status: filterStatus, etapa: filterStage, usuario: filterResponsible } = filters;
+  const awaitingSend = filters.aba === "aguardando_envio";
+  const setSearch = (busca: string) => setFilters(p => ({ ...p, busca }));
+  const setFilterProject = (projeto: string) => setFilters(p => ({ ...p, projeto }));
+  const setFilterStatus = (status: TaskStatus | "all") => setFilters(p => ({ ...p, status }));
+  const setFilterStage = (etapa: string) => setFilters(p => ({ ...p, etapa }));
+  const setFilterResponsible = (usuario: string) => setFilters(p => ({ ...p, usuario }));
+  const setAwaitingSend = (value: boolean) => setFilters(p => ({ ...p, aba: value ? "aguardando_envio" : "todas" }));
   const [selectedSend, setSelectedSend] = useState<Set<string>>(new Set());
   const [sendClientOpen, setSendClientOpen] = useState(false);
-  const [filterStage, setFilterStage] = useState("all");
-  const [filterResponsible, setFilterResponsible] = useState("all");
 
   // Create dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -549,7 +553,7 @@ export default function Tarefas() {
                     overdue ? "border-red-300" : "",
                     hasActiveTimer ? "border-l-4 border-l-green-500" : "",
                   ].join(" ")}
-                  onClick={() => navigate(`/tarefas/${task.id}`)}
+                  onClick={() => navigate(`/tarefas/${task.id}`, { state: listState })}
                 >
                   <CardContent className="py-3 px-4">
                     <div className="flex items-center gap-4">

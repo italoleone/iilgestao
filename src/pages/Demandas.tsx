@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useListFilters } from "@/hooks/useListFilters";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -340,12 +341,14 @@ export default function Demandas() {
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [editDemand, setEditDemand] = useState<Demand | null>(null);
-  const [filter, setFilter] = useState<"all" | DemandType>("all");
-  const [projectFilter, setProjectFilter] = useState<string>("all");
-  const [userFilter, setUserFilter] = useState<string>("all");
+  const { filters, setFilters } = useListFilters({ tipo: "all" as "all" | DemandType, projeto: "all", usuario: "all", visao: "list" as "list" | "kanban", escopo: "all" as "all" | "assigned" | "created" }, !loading);
+  const { tipo: filter, projeto: projectFilter, usuario: userFilter, visao: viewMode, escopo: scope } = filters;
+  const setFilter = (tipo: "all" | DemandType) => setFilters(p => ({ ...p, tipo }));
+  const setProjectFilter = (projeto: string) => setFilters(p => ({ ...p, projeto }));
+  const setUserFilter = (usuario: string) => setFilters(p => ({ ...p, usuario }));
+  const setViewMode = (visao: "list" | "kanban") => setFilters(p => ({ ...p, visao }));
+  const setScope = (escopo: "all" | "assigned" | "created") => setFilters(p => ({ ...p, escopo }));
   const [deleteTarget, setDeleteTarget] = useState<Demand | null>(null);
-  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
-  const [scope, setScope] = useState<"all" | "assigned" | "created">("all");
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const canUseKanban = isCoordenador || isDiretorOrGerente || isPlanejamento;
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useListFilters } from "@/hooks/useListFilters";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,8 +34,9 @@ export default function Recebimentos() {
   const [sales, setSales] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
-  const [f, setF] = useState({ month: ALL, status: ALL, client: ALL, project: ALL, review: false, source: ALL, q: "" });
-  const [onlyNoSale, setOnlyNoSale] = useState(false);
+  const { filters: f, setFilters: setF, listState } = useListFilters({ month: ALL, status: ALL, client: ALL, project: ALL, review: false as boolean, source: ALL, q: "", aba: "lancamentos", sem_venda: false as boolean }, !loading);
+  const onlyNoSale = f.sem_venda;
+  const setOnlyNoSale = (sem_venda: boolean) => setF(p => ({ ...p, sem_venda }));
 
   const load = useCallback(async () => {
     try {
@@ -115,7 +117,7 @@ export default function Recebimentos() {
           <h1 className="text-2xl font-bold">Recebimentos</h1>
           <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4 mr-1" />Adicionar recebimento</Button>
         </div>
-        <Tabs defaultValue="lancamentos">
+        <Tabs value={f.aba} onValueChange={aba => setF(p => ({ ...p, aba }))}>
           <TabsList><TabsTrigger value="lancamentos">Lançamentos</TabsTrigger><TabsTrigger value="saldos">Saldos por projeto</TabsTrigger><TabsTrigger value="mes">Por mês</TabsTrigger></TabsList>
 
           <TabsContent value="lancamentos" className="space-y-3">
@@ -143,7 +145,7 @@ export default function Recebimentos() {
                     return (
                       <TableRow key={r.id} className={cn(grouped && "bg-muted/40", grouped && !first && "border-t-0")}>
                         <TableCell className={cn("whitespace-nowrap text-xs", grouped && "border-l-2 border-accent")}>{r.paid_date ? formatDateBR(r.paid_date) : r.due_date ? `Venc. ${formatDateBR(r.due_date)}` : "—"}</TableCell>
-                        <TableCell className="text-sm"><Link className="hover:underline" to={`/projetos/${r.project_id}`}>{p?.name ?? "—"}</Link><div className="text-[11px] text-muted-foreground">{p?.client}</div></TableCell>
+                        <TableCell className="text-sm"><Link className="hover:underline" to={`/projetos/${r.project_id}`} state={listState}>{p?.name ?? "—"}</Link><div className="text-[11px] text-muted-foreground">{p?.client}</div></TableCell>
                         <TableCell className="text-sm max-w-sm">
                           <div className="flex gap-1">{r.needs_review && <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-4 w-4 shrink-0 text-warning" /></TooltipTrigger><TooltipContent>{r.review_note || "Precisa conferir"}</TooltipContent></Tooltip>}<span className="line-clamp-2">{r.description}</span></div>
                           {split && <Tooltip><TooltipTrigger asChild><span className="text-[11px] text-muted-foreground underline decoration-dotted cursor-help">{split}</span></TooltipTrigger><TooltipContent>Mesma cobrança dividida entre disciplinas</TooltipContent></Tooltip>}
@@ -168,7 +170,7 @@ export default function Recebimentos() {
                 <TableBody>
                   {balances.map((b) => (
                     <TableRow key={b.id}>
-                      <TableCell className="text-sm"><Link className="hover:underline" to={`/projetos/${b.id}`}>{b.p?.name ?? "—"}</Link></TableCell>
+                      <TableCell className="text-sm"><Link className="hover:underline" to={`/projetos/${b.id}`} state={listState}>{b.p?.name ?? "—"}</Link></TableCell>
                       <TableCell className="text-xs">{b.p?.client}</TableCell>
                       <TableCell className="text-right tabular-nums text-sm">{b.sem_valor_venda ? <span className="text-warning">sem valor</span> : formatBRL(b.sale_value ?? 0)}</TableCell>
                       <TableCell className="text-right tabular-nums text-sm">{formatBRL(b.recebido_bruto)}</TableCell>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useListFilters } from "@/hooks/useListFilters";
 import { formatDateBR } from "@/lib/utils";
 import { AppLayout } from "@/components/AppLayout";
 import { Badge } from "@/components/ui/badge";
@@ -51,9 +52,12 @@ export default function Projetos() {
   const canCreateProj = !!profile && canCreateProject(profile.role);
   const { projects, loading, refetch } = useProjects();
   const { profiles } = useActiveProfiles();
-  const [search, setSearch] = useState("");
-  const [filterDiscipline, setFilterDiscipline] = useState<Discipline | "all">("all");
-  const [filterStatus, setFilterStatus] = useState<StatusFilter>("ativos");
+  const { filters, setFilters, listState } = useListFilters({ busca: "", disciplina: "all" as Discipline | "all", status: "ativos" as StatusFilter }, !loading);
+  const { busca: search, disciplina: filterDiscipline } = filters;
+  const filterStatus = STATUS_FILTERS.some(f => f.key === filters.status) ? filters.status : "ativos";
+  const setSearch = (busca: string) => setFilters(p => ({ ...p, busca }));
+  const setFilterDiscipline = (disciplina: Discipline | "all") => setFilters(p => ({ ...p, disciplina }));
+  const setFilterStatus = (status: StatusFilter) => setFilters(p => ({ ...p, status }));
   const { tasks } = useTasks();
   const canBulk = profile?.role === "admin_geral" || profile?.role === "admin" || profile?.role === "planejamento";
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -114,7 +118,7 @@ export default function Projetos() {
     let result = projects.filter((p) => {
       const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) || p.client.toLowerCase().includes(search.toLowerCase());
       const matchDiscipline = filterDiscipline === "all" || p.discipline === filterDiscipline;
-      const matchStatus = STATUS_FILTERS.find(f => f.key === filterStatus)!.match(p.status);
+      const matchStatus = STATUS_FILTERS.find(f => f.key === filterStatus)?.match(p.status) ?? false;
       return matchSearch && matchDiscipline && matchStatus;
     });
     result.sort((a, b) => {
@@ -245,7 +249,7 @@ export default function Projetos() {
                   const progress = p.stages.length > 0 ? Math.round((completedStages / p.stages.length) * 100) : 0;
                   const responsible = getProfileById(profiles, p.responsible);
                   return (
-                    <tr key={p.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer transition-colors" onClick={() => navigate(`/projetos/${p.id}`)}>
+                    <tr key={p.id} className="border-b last:border-0 hover:bg-muted/50 cursor-pointer transition-colors" onClick={() => navigate(`/projetos/${p.id}`, { state: listState })}>
                       {canBulk && (
                         <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                           <Checkbox checked={selected.has(p.id)} onCheckedChange={() => toggleSelected(p.id)} />

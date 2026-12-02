@@ -1,5 +1,6 @@
 import { isTaskFinished } from "@/lib/taskStatus";
-import { useParams, useNavigate } from "react-router-dom";
+import { useReturnToList } from "@/hooks/useListFilters";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { formatDateBR, parseLocalDate, formatBRL, parseBRL, cn } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "@/components/AppLayout";
@@ -71,6 +72,8 @@ const taskStatusColors: Record<TaskStatus, string> = {
 export default function ProjetoDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnToList = useReturnToList("/projetos");
   const { profiles } = useActiveProfiles();
   const { tasks: allTasks } = useTasks();
   const { canAccessFinanceiro: canSeeFinancial, canAccessAllProjects, profile: authProfile } = useAuth();
@@ -261,7 +264,7 @@ export default function ProjetoDetalhe() {
       <AppLayout>
         <div className="text-center py-20">
           <p className="text-muted-foreground">Projeto não encontrado.</p>
-          <button onClick={() => navigate("/projetos")} className="text-primary mt-2 text-sm underline">Voltar aos projetos</button>
+          <button onClick={returnToList} className="text-primary mt-2 text-sm underline">Voltar aos projetos</button>
         </div>
       </AppLayout>
     );
@@ -281,7 +284,7 @@ export default function ProjetoDetalhe() {
       toast.error("Erro ao excluir projeto: " + error.message);
     } else {
       toast.success("Projeto excluído com sucesso.");
-      navigate("/projetos");
+      returnToList();
     }
   };
 
@@ -325,7 +328,7 @@ export default function ProjetoDetalhe() {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="animate-reveal-up" style={{ animationFillMode: "backwards" }}>
           <div className="flex items-center justify-between mb-3">
-            <Button variant="ghost" size="sm" className="gap-1.5 -ml-2" onClick={() => navigate("/projetos")}>
+            <Button variant="ghost" size="sm" className="gap-1.5 -ml-2" onClick={returnToList}>
               <ArrowLeft className="h-4 w-4" /> Voltar
             </Button>
             <div className="flex items-center gap-2">
@@ -438,7 +441,7 @@ export default function ProjetoDetalhe() {
                             const hp = task.estimatedHours > 0 ? Math.round((task.hoursWorked / task.estimatedHours) * 100) : 0;
                             const isOverdue = parseLocalDate(task.endDate) < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) && !isTaskFinished(task.status) && !["cancelada", "aguardando_validacao"].includes(task.status);
                             return (
-                              <div key={task.id} className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/30 transition-colors cursor-pointer ${isOverdue ? "border-destructive/40" : ""}`} onClick={() => navigate(`/tarefas/${task.id}`)}>
+                              <div key={task.id} className={`flex items-center gap-4 p-3 rounded-lg border hover:bg-muted/30 transition-colors cursor-pointer ${isOverdue ? "border-destructive/40" : ""}`} onClick={() => navigate(`/tarefas/${task.id}`, { state: { listReturn: { url: location.pathname + location.search } } })}>
                                 <div className="flex-1 min-w-0">
                                   <p className="text-sm font-medium">{task.name}</p>
                                   <p className="text-xs text-muted-foreground">{taskResp?.name || "—"}</p>

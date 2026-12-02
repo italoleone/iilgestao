@@ -3,9 +3,10 @@ import { canSendTaskToClient, isAwaitingClientDelivery } from "@/lib/taskDeliver
 import { formatAuditDate } from "@/lib/audit";
 import { isTaskFinished } from "@/lib/taskStatus";
 import { canExecuteOwnTask } from "@/lib/taskExecution";
+import { useReturnToList } from "@/hooks/useListFilters";
 import { validationBadge } from "@/lib/validationDue";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { ProjectCombobox } from "@/components/ProjectCombobox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -138,7 +139,7 @@ function formatDuration(minutes: number): string {
 
 export default function TarefaDetalhe() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const returnToList = useReturnToList("/tarefas");
   const { profile, canAccessFinanceiro } = useAuth();
   const { activeTimers, loaded: timersLoaded } = useActiveTimers();
   const { entries: timeEntries, refetch: refetchEntries } = useTimeEntries(id);
@@ -298,7 +299,7 @@ export default function TarefaDetalhe() {
     if (error) { toast.error("Erro: " + error.message); return; }
     setTask(prev => prev ? { ...prev, status: "aguardando_validacao" } : prev);
     toast.success("Tarefa enviada para validação do coordenador!");
-    navigate("/tarefas");
+    returnToList();
   };
 
   const handleApprove = async () => {
@@ -309,7 +310,7 @@ export default function TarefaDetalhe() {
     if (error) { toast.error("Erro ao aprovar: " + error.message); return; }
     setTask(prev => prev ? { ...prev, status: "aprovada", rejection_reason: null } : prev);
     toast.success("Tarefa aprovada!");
-    navigate("/tarefas");
+    returnToList();
   };
 
   const handleReject = async () => {
@@ -325,7 +326,7 @@ export default function TarefaDetalhe() {
     setRejectOpen(false);
     setRejectReason("");
     toast.success("Tarefa reprovada. O projetista será notificado.");
-    navigate("/tarefas");
+    returnToList();
   };
 
   const handleDeleteTask = async () => {
@@ -336,7 +337,7 @@ export default function TarefaDetalhe() {
     if (error) { toast.error("Erro ao excluir: " + error.message); return; }
     if (!delRows || delRows.length === 0) { toast.error("Sem permissão para excluir esta tarefa."); return; }
     toast.success("Tarefa excluída.");
-    navigate("/tarefas");
+    returnToList();
   };
 
   const openEdit = () => {
@@ -419,7 +420,7 @@ export default function TarefaDetalhe() {
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <XCircle className="h-10 w-10 mb-3 opacity-40" />
           <p className="font-medium">Tarefa não encontrada.</p>
-          <Button variant="ghost" className="mt-4" onClick={() => navigate("/tarefas")}>
+          <Button variant="ghost" className="mt-4" onClick={returnToList}>
             Voltar para Tarefas
           </Button>
         </div>
@@ -434,7 +435,7 @@ export default function TarefaDetalhe() {
         {/* Header */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <Button variant="ghost" size="sm" className="gap-1.5 -ml-2" onClick={() => navigate("/tarefas")}>
+            <Button variant="ghost" size="sm" className="gap-1.5 -ml-2" onClick={returnToList}>
               <ArrowLeft className="h-4 w-4" /> Voltar
             </Button>
             <div className="flex items-center gap-2">
@@ -590,7 +591,7 @@ export default function TarefaDetalhe() {
 
           {canSendClient && <Button className="gap-2" onClick={() => setSendClientOpen(true)}><Send className="h-4 w-4" />Marcar como enviada ao cliente</Button>}
         </div>
-        <TaskClientDeliveryDialog open={sendClientOpen} onOpenChange={setSendClientOpen} taskIds={[task.id]} onSent={fetchTask} />
+        <TaskClientDeliveryDialog open={sendClientOpen} onOpenChange={setSendClientOpen} taskIds={[task.id]} onSent={returnToList} />
         {task.sent_to_client_at && <p className="text-sm text-muted-foreground">Enviada ao cliente em {formatAuditDate(task.sent_to_client_at)} por {profiles.find(p => p.id === task.sent_to_client_by)?.name || "Usuário"}{task.sent_revision ? ` · ${task.sent_revision}` : ""}</p>}
 
         {/* Info cards */}

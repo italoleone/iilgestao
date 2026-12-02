@@ -1,4 +1,8 @@
 # Assistente Leone
+# Filtros e retorno das listas
+- [x] Preservar filtros/abas na URL e últimos filtros por usuário em Tarefas, Projetos, Demandas, Recebimentos e Painel de cobranças.
+- [x] Preservar retorno dos detalhes e rolagem por URL; 135 testes passaram, versão 2026-12-02.6 sem publicar; sem mudanças no banco ou permissões.
+- [ ] Conferir fluxo completo nas listas do preview: sessão disponível do Diretor exige código 2FA; testes de navegação/rolagem passaram sem contornar segurança.
 # Correção de tarefas próprias
 - [x] Incluir tarefas próprias dos coordenadores e controles de execução por responsável; 121 testes de regras passaram, DO + RAISE de Daniel confirmou início/timer e rollback no banco real; versão 2026-12-02.5 sem publicar.
 - [ ] Conferir controles com Daniel no preview: sessão dessa conta não autorizada; sessão disponível do Diretor exige 2FA.

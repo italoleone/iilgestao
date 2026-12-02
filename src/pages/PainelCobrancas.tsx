@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useListFilters } from "@/hooks/useListFilters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,14 +47,19 @@ export default function PainelCobrancas() {
   const planner = usePlanningApprover(!!profile?.id);
   const allowed = !!profile && canAccessCobrancasPanel(profile.role, profile.id, planner.data?.id);
   const [params, setParams] = useSearchParams();
-  const period = params.get("periodo") ?? "30";
-  const bucket = (params.get("situacao") || null) as PanelBucket | null;
-  const projetista = params.get("projetista") ?? ALL;
-  const coordenador = params.get("coordenador") ?? ALL;
-  const projeto = params.get("projeto") ?? ALL;
-  const showTests = params.get("testes") === "1";
+  const { filters, setFilters, listState } = useListFilters({ periodo: "30", situacao: "", projetista: ALL, coordenador: ALL, projeto: ALL, testes: false as boolean });
+  const period = filters.periodo;
+  const bucket = (filters.situacao || null) as PanelBucket | null;
+  const projetista = filters.projetista;
+  const coordenador = filters.coordenador;
+  const projeto = filters.projeto;
+  const showTests = filters.testes;
   const selected = params.get("cobranca");
-  const set = (key: string, value: string | null) => setParams(p => { const n = new URLSearchParams(p); if (value === null || value === ALL || value === "") n.delete(key); else n.set(key, value); return n; }, { replace: true });
+  const set = (key: string, value: string | null) => {
+    if (key === "cobranca") {
+      setParams(p => { const n = new URLSearchParams(p); if (value) n.set(key, value); else n.delete(key); return n; }, { replace: true });
+    } else setFilters(p => ({ ...p, [key]: key === "testes" ? value === "1" : value === null || (key === "situacao" && value === ALL) ? key === "periodo" ? "30" : "" : value }));
+  };
   const [deciding, setDeciding] = useState<string | null>(null);
   useCobrancasRealtime(allowed);
 
@@ -157,12 +163,12 @@ export default function PainelCobrancas() {
         </TableRow>)}
     </TableBody></Table></div>
 
-    <ValidationFollowups enabled={allowed} days={days} showTests={showTests} onProject={id => navigate(`/projetos/${id}`)} />
+    <ValidationFollowups enabled={allowed} days={days} showTests={showTests} onProject={id => navigate(`/projetos/${id}`, { state: listState })} />
 
     <Sheet open={!!selected} onOpenChange={o => { if (!o) set("cobranca", null); }}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
         <SheetHeader className="pr-6"><SheetTitle>Cobrança</SheetTitle>
-          {current && <div className="space-y-1 text-sm"><p className="break-words font-medium">{current.tarefa?.name ?? "—"}</p><p className="break-words text-muted-foreground">{current.tarefa?.projeto?.name ?? "—"} · {current.projetista?.name ?? "—"}</p><div className="flex flex-wrap items-center gap-2">{statusBadge(current)}<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to={`/tarefas/${current.task_id}`}>Abrir tarefa <ExternalLink className="h-3 w-3" /></Link></Button></div></div>}
+          {current && <div className="space-y-1 text-sm"><p className="break-words font-medium">{current.tarefa?.name ?? "—"}</p><p className="break-words text-muted-foreground">{current.tarefa?.projeto?.name ?? "—"} · {current.projetista?.name ?? "—"}</p><div className="flex flex-wrap items-center gap-2">{statusBadge(current)}<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to={`/tarefas/${current.task_id}`} state={listState}>Abrir tarefa <ExternalLink className="h-3 w-3" /></Link></Button></div></div>}
         </SheetHeader>
         {!current ? <p className="text-sm text-muted-foreground">Cobrança não encontrada nos filtros atuais.</p> : <>
           {pending && <div className="space-y-2 rounded-lg border border-accent bg-accent/15 p-3">
@@ -174,7 +180,7 @@ export default function PainelCobrancas() {
             {conversation.isPending ? <p className="text-sm text-muted-foreground">Carregando conversa…</p> : !messages.length ? <p className="text-sm text-muted-foreground">Nenhuma mensagem.</p> :
               <div className="space-y-3">{messages.map(m => <div key={m.id} className={cn("rounded-lg px-3 py-2", m.sender === "usuario" ? "ml-8 bg-primary text-primary-foreground" : "mr-8 border bg-muted")}>
                 <p className={cn("mb-1 text-[11px] font-semibold", m.sender === "usuario" ? "text-primary-foreground/80" : "text-muted-foreground")}>{m.sender === "usuario" ? current.projetista?.name ?? "Projetista" : senderLabel(m, planner.data?.name)}</p>
-                <MessageBody body={m.body} onProject={id => navigate(`/projetos/${id}`)} />
+                <MessageBody body={m.body} onProject={id => navigate(`/projetos/${id}`, { state: listState })} />
                 {m.action_taken && <p className="mt-1 text-xs font-medium">{m.action_taken === "aprovar" ? "Aprovado" : "Recusado"}</p>}
                 <time dateTime={m.created_at} className={cn("mt-1 block text-right text-[10px]", m.sender === "usuario" ? "text-primary-foreground/70" : "text-muted-foreground")}>{timestampBR(m.created_at)}</time>
               </div>)}</div>}
